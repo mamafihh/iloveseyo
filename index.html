@@ -1,0 +1,2752 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060504" />
+  <title>3D Lale Buketi — Seni Seviyorum</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #060504;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, "Noto Sans Arabic", "Roboto", "Segoe UI", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas.dragging {
+      cursor: grabbing;
+    }
+
+    /* ============================================================
+       AÇILIŞ EKRANI (SPLASH OVERLAY)
+       ============================================================ */
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(28px + env(safe-area-inset-top))
+        calc(28px + env(safe-area-inset-right))
+        calc(28px + env(safe-area-inset-bottom))
+        calc(28px + env(safe-area-inset-left));
+      background: radial-gradient(circle at 50% 44%, #150e0a 0%, #070504 58%, #030202 100%);
+      text-align: center;
+      cursor: pointer;
+      opacity: 1;
+      visibility: visible;
+      will-change: opacity;
+      transition: opacity 1s ease, visibility 1s ease;
+    }
+
+    .splash.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 224, 198, 0.24);
+      background: rgba(255, 232, 214, 0.045);
+      color: rgba(255, 234, 218, 0.78);
+      font-family: inherit;
+      font-size: clamp(12px, 3.2vw, 13px);
+      letter-spacing: 0.12em;
+      text-transform: lowercase;
+      box-shadow: 0 0 24px rgba(255, 200, 170, 0.07);
+      transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+      animation: ctaPulse 3s ease-in-out infinite;
+    }
+
+    .splash:hover .splash-cta {
+      background: rgba(255, 232, 214, 0.09);
+      border-color: rgba(255, 224, 198, 0.38);
+    }
+
+    @keyframes ctaPulse {
+      0%, 100% { opacity: 0.68; transform: translateY(0); }
+      50% { opacity: 0.96; transform: translateY(-1px); }
+    }
+
+    /* ============================================================
+       SAĞ ÜST KONTROLLER (ZARF VE MÜZİK)
+       ============================================================ */
+    .top-controls {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 30;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 224, 198, 0.20);
+      background: rgba(16, 11, 9, 0.56);
+      color: rgba(255, 238, 226, 0.88);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      transition: background 0.22s ease, border-color 0.22s ease, opacity 0.25s ease, transform 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .icon-btn:hover {
+      background: rgba(34, 23, 18, 0.72);
+      border-color: rgba(255, 224, 198, 0.36);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.65;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .icon-btn .slash-line {
+      opacity: 0;
+      transition: opacity 0.24s ease;
+    }
+
+    .icon-btn.muted {
+      color: rgba(235, 214, 198, 0.46);
+      border-color: rgba(255, 224, 198, 0.12);
+    }
+
+    .icon-btn.muted .slash-line {
+      opacity: 1;
+    }
+
+    /* ============================================================
+       GİZLİ ROMANTİK NOT KARTI (BUZLU CAM MODAL)
+       ============================================================ */
+    .note-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(22px + env(safe-area-inset-top))
+        calc(20px + env(safe-area-inset-right))
+        calc(22px + env(safe-area-inset-bottom))
+        calc(20px + env(safe-area-inset-left));
+      background: rgba(5, 3, 2, 0.56);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      will-change: opacity;
+      transition: opacity 0.34s ease, visibility 0.34s ease;
+      touch-action: none;
+    }
+
+    .note-modal.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .note-card {
+      position: relative;
+      width: min(88vw, 430px);
+      padding: 46px 28px 34px;
+      border-radius: 18px;
+      background: rgba(14, 10, 8, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 224, 198, 0.24);
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.76),
+        0 0 38px rgba(255, 196, 174, 0.08),
+        inset 0 1px 0 rgba(255, 236, 220, 0.08);
+      text-align: center;
+      transform: scale(0.92) translateY(8px);
+      opacity: 0;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    }
+
+    @supports not ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+      .note-card {
+        background: rgba(16, 11, 9, 0.94);
+      }
+    }
+
+    .note-modal.open .note-card {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .note-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 44px;
+      height: 44px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 232, 218, 0.62);
+      font-size: 24px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 50%;
+      transition: color 0.2s ease, background 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .note-close:hover {
+      color: #fff1e6;
+      background: rgba(255, 228, 210, 0.08);
+    }
+
+    .note-text {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-family: Georgia, "Times New Roman", "Noto Serif", "Noto Sans Arabic", serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(19px, 5vw, 25px);
+      line-height: 1.45;
+      color: #fff1e6;
+      letter-spacing: 0.015em;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+    }
+
+    .note-text .note-ar {
+      font-style: normal;
+      font-family: "Noto Sans Arabic", "Noto Serif", "Tahoma", serif;
+      font-size: clamp(21px, 5.4vw, 27px);
+      letter-spacing: 0;
+    }
+
+    .note-heart {
+      margin-top: 20px;
+      font-size: 14px;
+      color: rgba(255, 206, 202, 0.44);
+      letter-spacing: 0.1em;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       SÜRÜKLEME İPUCU (SAFE AREA UYUMLU)
+       ============================================================ */
+    .hint {
+      position: fixed;
+      right: calc(22px + env(safe-area-inset-right));
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      color: rgba(235, 218, 200, 0.48);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 1.1s ease;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+      z-index: 15;
+    }
+
+    .hint.hidden {
+      opacity: 0;
+    }
+
+    @media (max-width: 520px) {
+      .top-controls {
+        top: calc(12px + env(safe-area-inset-top));
+        right: calc(12px + env(safe-area-inset-right));
+        gap: 10px;
+      }
+
+      .hint {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        bottom: calc(22px + env(safe-area-inset-bottom));
+        font-size: 11px;
+      }
+
+      .note-card {
+        padding: 44px 22px 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <audio id="bgMusic" src="ses.mp3" loop preload="auto"></audio>
+
+  <canvas id="scene"></canvas>
+
+  <!-- Açılış Ekranı -->
+  <div class="splash" id="splash" role="button" tabindex="0" aria-label="Açmak için dokun">
+    <span class="splash-cta">Toca para abrir</span>
+  </div>
+
+  <!-- Sağ Üst Kontroller -->
+  <div class="top-controls" id="topControls">
+    <button class="icon-btn" id="noteBtn" type="button" aria-label="Gizli notu aç" title="Not">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5.5" width="18" height="13" rx="2.2" />
+        <path d="M3.8 6.8l8.2 6.2 8.2-6.2" />
+      </svg>
+    </button>
+    <button class="icon-btn muted" id="musicBtn" type="button" aria-label="Müziği aç veya kapat" title="Müzik">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 17.2V6.6l9.5-1.9v10.2" />
+        <circle cx="6.8" cy="17.2" r="2.2" />
+        <circle cx="16.3" cy="15.0" r="2.2" />
+        <line class="slash-line" x1="4" y1="20" x2="20" y2="4" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Gizli Romantik Not Kartı (5 Dilde) -->
+  <div class="note-modal" id="noteModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="note-card" id="noteCard">
+      <button class="note-close" id="noteClose" type="button" aria-label="Kapat">×</button>
+      <div class="note-text">
+        <span>Seni seviyorum</span>
+        <span>I love you</span>
+        <span class="note-ar" dir="rtl">أحبك</span>
+        <span>Je t'aime</span>
+        <span>Te amo</span>
+      </div>
+      <div class="note-heart" aria-hidden="true">♡</div>
+    </div>
+  </div>
+
+  <div class="hint" id="dragHint">Arrastrar y girar</div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const bgMusic = document.getElementById('bgMusic');
+      const splashEl = document.getElementById('splash');
+      const topControlsEl = document.getElementById('topControls');
+      const musicBtn = document.getElementById('musicBtn');
+      const noteBtn = document.getElementById('noteBtn');
+      const noteModal = document.getElementById('noteModal');
+      const noteCard = document.getElementById('noteCard');
+      const noteClose = document.getElementById('noteClose');
+      const dragHintEl = document.getElementById('dragHint');
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function clamp(v, min, max) {
+        return v < min ? min : v > max ? max : v;
+      }
+
+      // ============================================================
+      // 0. MÜZİK SİSTEMİ, AÇILIŞ EKRANI VE GİZLİ NOT KARTI
+      // ============================================================
+      const TARGET_VOLUME = 0.78;
+      let isMusicPlaying = false;
+      let fadeRafId = 0;
+      let splashDismissed = false;
+      let revealStartTime = -1;
+      let noteOpen = false;
+      let mainRafId = 0;
+
+      function updateMusicIcon() {
+        musicBtn.classList.toggle('muted', !isMusicPlaying);
+        musicBtn.setAttribute('aria-pressed', String(isMusicPlaying));
+      }
+
+      function cancelVolumeFade() {
+        if (fadeRafId) {
+          cancelAnimationFrame(fadeRafId);
+          fadeRafId = 0;
+        }
+      }
+
+      function fadeMusicVolume(fromVol, toVol, durationMs, onComplete) {
+        cancelVolumeFade();
+        const start = performance.now();
+        try { bgMusic.volume = clamp(fromVol, 0, 1); } catch (_) {}
+
+        function step(now) {
+          const t = clamp((now - start) / durationMs, 0, 1);
+          const omt = 1 - t;
+          const eased = 1 - omt * omt;
+          try { bgMusic.volume = clamp(lerp(fromVol, toVol, eased), 0, 1); } catch (_) {}
+          if (t < 1) {
+            fadeRafId = requestAnimationFrame(step);
+          } else {
+            fadeRafId = 0;
+            if (onComplete) onComplete();
+          }
+        }
+        fadeRafId = requestAnimationFrame(step);
+      }
+
+      function startMusicWithFade(durationMs = 2000) {
+        try {
+          cancelVolumeFade();
+          bgMusic.volume = 0;
+          const playPromise = bgMusic.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise
+              .then(() => {
+                isMusicPlaying = true;
+                updateMusicIcon();
+                fadeMusicVolume(0, TARGET_VOLUME, durationMs);
+              })
+              .catch(() => {
+                isMusicPlaying = false;
+                updateMusicIcon();
+              });
+          } else {
+            isMusicPlaying = !bgMusic.paused;
+            updateMusicIcon();
+            if (isMusicPlaying) fadeMusicVolume(0, TARGET_VOLUME, durationMs);
+          }
+        } catch (_) {
+          isMusicPlaying = false;
+          updateMusicIcon();
+        }
+      }
+
+      function pauseMusicWithFade() {
+        cancelVolumeFade();
+        isMusicPlaying = false;
+        updateMusicIcon();
+        try {
+          const currentVol = bgMusic.volume || 0;
+          if (bgMusic.paused || currentVol <= 0.01) {
+            bgMusic.pause();
+            return;
+          }
+          fadeMusicVolume(currentVol, 0, 240, () => {
+            try { bgMusic.pause(); } catch (_) {}
+          });
+        } catch (_) {}
+      }
+
+      bgMusic.addEventListener('error', () => {
+        cancelVolumeFade();
+        isMusicPlaying = false;
+        updateMusicIcon();
+      });
+
+      bgMusic.addEventListener('pause', () => {
+        if (!fadeRafId) {
+          isMusicPlaying = false;
+          updateMusicIcon();
+        }
+      });
+
+      function startLoop() {
+        if (mainRafId || document.hidden || !splashDismissed) return;
+        prevTime = performance.now();
+        mainRafId = requestAnimationFrame(frame);
+      }
+
+      function stopLoop() {
+        if (mainRafId) {
+          cancelAnimationFrame(mainRafId);
+          mainRafId = 0;
+        }
+      }
+
+      function dismissSplash(e) {
+        if (e) e.stopPropagation();
+        if (splashDismissed) return;
+        splashDismissed = true;
+        revealStartTime = performance.now() * 0.001;
+        splashEl.classList.add('hidden');
+        startMusicWithFade(2000);
+        startLoop();
+      }
+
+      splashEl.addEventListener('click', dismissSplash);
+      splashEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dismissSplash(e);
+        }
+      });
+
+      function stopAllLeak(el) {
+        ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'click'].forEach((evt) => {
+          el.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+        });
+      }
+      stopAllLeak(topControlsEl);
+
+      musicBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isMusicPlaying) pauseMusicWithFade();
+        else startMusicWithFade(650);
+      });
+
+      function openNote() {
+        noteOpen = true;
+        noteModal.classList.add('open');
+        noteModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeNote() {
+        noteOpen = false;
+        noteModal.classList.remove('open');
+        noteModal.setAttribute('aria-hidden', 'true');
+      }
+
+      noteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (noteOpen) closeNote();
+        else openNote();
+      });
+
+      noteClose.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeNote();
+      });
+
+      ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown'].forEach((evt) => {
+        noteModal.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+      });
+
+      noteModal.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.target === noteModal) closeNote();
+      });
+
+      noteCard.addEventListener('click', (e) => e.stopPropagation());
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && noteOpen) closeNote();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopLoop();
+        else startLoop();
+      });
+
+      // ============================================================
+      // 1. RENK RENK LALE MATERYALLERİ VE 5 DİLDE "SENİ SEVİYORUM" DESENLERİ
+      //    Her lale rengi çift indeks (taban) + tek indeks (açık geçiş) olarak tanımlı.
+      // ============================================================
+      const MAT = {
+        TULIP_PINK: 0,
+        TULIP_PINK_LIGHT: 1,
+        TULIP_RED: 2,
+        TULIP_RED_LIGHT: 3,
+        TULIP_YELLOW: 4,
+        TULIP_YELLOW_LIGHT: 5,
+        TULIP_PURPLE: 6,
+        TULIP_PURPLE_LIGHT: 7,
+        TULIP_CORAL: 8,
+        TULIP_CORAL_LIGHT: 9,
+        TULIP_WHITE: 10,
+        TULIP_WHITE_LIGHT: 11,
+        TULIP_TIP: 12,
+        STEM: 13,
+        LEAF: 14,
+        FILLER_WHITE: 15,
+        FILLER_PINK: 16,
+        FILLER_GREEN: 17,
+        PAPER: 18,
+        PAPER_EDGE: 19,
+        RIBBON: 20,
+        BOW: 21
+      };
+
+      const MAT_COUNT = 22;
+      const SHADE_LEVELS = 36;
+      const MAX_SHADE = SHADE_LEVELS - 1;
+
+      const PAT_TULIP  = "seni seviyorum ♡ i love you · أحبك ♡ je t'aime · te amo · ";
+      const PAT_LEAF   = "je t'aime · seni seviyorum ♡ te amo · أحبك ♡ i love you · ";
+      const PAT_FILLER = "♡ te amo · أحبك ♡ i love you · je t'aime · seni seviyorum ";
+      const PAT_PAPER  = "i love you · te amo ♡ seni seviyorum · je t'aime ♡ أحبك · ";
+      const PAT_RIBBON = "te amo ♡ أحبك · seni seviyorum ♡ i love you · je t'aime · ";
+
+      const RAW_MAT_PATTERNS = [
+        PAT_TULIP, PAT_TULIP, // PINK
+        PAT_TULIP, PAT_TULIP, // RED
+        PAT_TULIP, PAT_TULIP, // YELLOW
+        PAT_TULIP, PAT_TULIP, // PURPLE
+        PAT_TULIP, PAT_TULIP, // CORAL
+        PAT_TULIP, PAT_TULIP, // WHITE
+        PAT_TULIP,            // TIP
+        PAT_LEAF, PAT_LEAF,   // STEM, LEAF
+        PAT_FILLER, PAT_FILLER, PAT_FILLER,
+        PAT_PAPER, PAT_PAPER,
+        PAT_RIBBON, PAT_RIBBON
+      ];
+
+      const AR_WORD = 'أحبك';
+      const AR_SLOTS = 4;
+      const AR_START_COL = 0;
+
+      const GLYPHS = [];
+      const glyphMap = new Map();
+
+      function registerGlyph(key) {
+        let idx = glyphMap.get(key);
+        if (idx === undefined) {
+          idx = GLYPHS.length;
+          GLYPHS.push(key);
+          glyphMap.set(key, idx);
+        }
+        return idx;
+      }
+
+      for (let k = 0; k < AR_SLOTS; k++) registerGlyph(`__AR${k}__`);
+
+      function compilePattern(str) {
+        const out = [];
+        for (let i = 0; i < str.length; ) {
+          if (str.startsWith(AR_WORD, i)) {
+            for (let k = 0; k < AR_SLOTS; k++) out.push(AR_START_COL + k);
+            i += AR_WORD.length;
+          } else {
+            out.push(registerGlyph(str[i]));
+            i++;
+          }
+        }
+        return new Uint8Array(out);
+      }
+
+      const MAT_PATTERN_IDX = RAW_MAT_PATTERNS.map(compilePattern);
+      const NUM_GLYPHS = GLYPHS.length;
+
+      function buildRamp(stops) {
+        const bg = new Array(SHADE_LEVELS);
+        const fg = new Array(SHADE_LEVELS);
+        for (let i = 0; i < SHADE_LEVELS; i++) {
+          const t = i / MAX_SHADE;
+          let cBg, cFg;
+          if (t < 0.5) {
+            const k = t * 2;
+            cBg = [
+              Math.round(lerp(stops.bg0[0], stops.bg1[0], k)),
+              Math.round(lerp(stops.bg0[1], stops.bg1[1], k)),
+              Math.round(lerp(stops.bg0[2], stops.bg1[2], k))
+            ];
+            cFg = [
+              Math.round(lerp(stops.fg0[0], stops.fg1[0], k)),
+              Math.round(lerp(stops.fg0[1], stops.fg1[1], k)),
+              Math.round(lerp(stops.fg0[2], stops.fg1[2], k))
+            ];
+          } else {
+            const k = (t - 0.5) * 2;
+            cBg = [
+              Math.round(lerp(stops.bg1[0], stops.bg2[0], k)),
+              Math.round(lerp(stops.bg1[1], stops.bg2[1], k)),
+              Math.round(lerp(stops.bg1[2], stops.bg2[2], k))
+            ];
+            cFg = [
+              Math.round(lerp(stops.fg1[0], stops.fg2[0], k)),
+              Math.round(lerp(stops.fg1[1], stops.fg2[1], k)),
+              Math.round(lerp(stops.fg1[2], stops.fg2[2], k))
+            ];
+          }
+          bg[i] = `rgb(${cBg[0]},${cBg[1]},${cBg[2]})`;
+          fg[i] = `rgb(${cFg[0]},${cFg[1]},${cFg[2]})`;
+        }
+        return { bg, fg };
+      }
+
+      const PALETTES = [
+        // 0-1: Pembe Lale
+        buildRamp({ bg0: [42, 9, 21],   bg1: [148, 34, 67],  bg2: [222, 88, 122],  fg0: [112, 34, 58],  fg1: [255, 134, 166], fg2: [255, 224, 234] }),
+        buildRamp({ bg0: [64, 26, 40],  bg1: [176, 82, 110], bg2: [236, 152, 174], fg0: [152, 82, 104], fg1: [255, 192, 210], fg2: [255, 242, 246] }),
+        // 2-3: Kırmızı Lale
+        buildRamp({ bg0: [46, 6, 10],   bg1: [156, 18, 28],  bg2: [224, 52, 62],   fg0: [122, 22, 30],  fg1: [255, 96, 106],  fg2: [255, 206, 210] }),
+        buildRamp({ bg0: [66, 18, 22],  bg1: [184, 56, 64],  bg2: [240, 122, 126], fg0: [158, 56, 64],  fg1: [255, 162, 166], fg2: [255, 234, 234] }),
+        // 4-5: Altın Sarısı Lale
+        buildRamp({ bg0: [50, 32, 4],   bg1: [168, 114, 12], bg2: [236, 184, 38],  fg0: [126, 88, 18],  fg1: [255, 206, 74],  fg2: [255, 246, 188] }),
+        buildRamp({ bg0: [68, 50, 14],  bg1: [194, 154, 48], bg2: [248, 218, 108], fg0: [162, 130, 48], fg1: [255, 234, 140], fg2: [255, 252, 224] }),
+        // 6-7: Mor / Lavanta Lale
+        buildRamp({ bg0: [28, 10, 46],  bg1: [104, 42, 164], bg2: [172, 98, 230],  fg0: [88, 42, 134],  fg1: [204, 142, 255], fg2: [242, 222, 255] }),
+        buildRamp({ bg0: [48, 28, 66],  bg1: [138, 86, 192], bg2: [204, 158, 242], fg0: [126, 86, 168], fg1: [228, 194, 255], fg2: [250, 242, 255] }),
+        // 8-9: Mercan / Şeftali Lale
+        buildRamp({ bg0: [52, 16, 8],   bg1: [184, 66, 30],  bg2: [242, 126, 72],  fg0: [134, 52, 28],  fg1: [255, 148, 102], fg2: [255, 226, 204] }),
+        buildRamp({ bg0: [72, 34, 22],  bg1: [204, 114, 78], bg2: [248, 174, 138], fg0: [168, 96, 72],  fg1: [255, 196, 166], fg2: [255, 244, 234] }),
+        // 10-11: Krem Beyaz Lale
+        buildRamp({ bg0: [46, 42, 38],  bg1: [134, 126, 116], bg2: [212, 204, 192], fg0: [118, 112, 104], fg1: [228, 220, 208], fg2: [255, 252, 244] }),
+        buildRamp({ bg0: [64, 60, 56],  bg1: [168, 162, 152], bg2: [236, 232, 224], fg0: [152, 146, 138], fg1: [246, 242, 236], fg2: [255, 255, 252] }),
+        // 12: Uç Işıltısı
+        buildRamp({ bg0: [82, 72, 66],  bg1: [192, 178, 166], bg2: [246, 238, 228], fg0: [176, 164, 154], fg1: [255, 248, 240], fg2: [255, 254, 250] }),
+        // 13-14: Sap ve Yaprak
+        buildRamp({ bg0: [12, 28, 12],  bg1: [34, 72, 30],   bg2: [74, 122, 58],   fg0: [38, 72, 34],   fg1: [104, 158, 86],  fg2: [174, 220, 142] }),
+        buildRamp({ bg0: [14, 34, 16],  bg1: [42, 88, 38],   bg2: [88, 142, 70],   fg0: [44, 84, 42],   fg1: [122, 178, 102], fg2: [194, 236, 158] }),
+        // 15-17: Dolgu Çiçekleri
+        buildRamp({ bg0: [52, 48, 44],  bg1: [126, 118, 108], bg2: [200, 192, 178], fg0: [146, 138, 128], fg1: [238, 230, 220], fg2: [255, 252, 246] }),
+        buildRamp({ bg0: [68, 30, 44],  bg1: [152, 74, 98],  bg2: [216, 134, 158], fg0: [166, 94, 116], fg1: [248, 182, 202], fg2: [255, 236, 244] }),
+        buildRamp({ bg0: [32, 48, 20],  bg1: [76, 108, 42],  bg2: [134, 170, 78],  fg0: [88, 120, 54],  fg1: [170, 206, 110], fg2: [226, 248, 170] }),
+        // 18-19: Kraft Kağıt
+        buildRamp({ bg0: [28, 21, 14],  bg1: [88, 69, 49],   bg2: [162, 136, 104], fg0: [78, 62, 45],   fg1: [178, 152, 120], fg2: [244, 226, 198] }),
+        buildRamp({ bg0: [54, 42, 30],  bg1: [126, 102, 76], bg2: [196, 172, 138], fg0: [126, 104, 80], fg1: [218, 196, 164], fg2: [255, 245, 224] }),
+        // 20-21: Kurdele ve Fiyonk
+        buildRamp({ bg0: [64, 12, 26],  bg1: [188, 42, 76],  bg2: [240, 92, 124],  fg0: [148, 42, 68],  fg1: [255, 128, 156], fg2: [255, 218, 228] }),
+        buildRamp({ bg0: [70, 14, 28],  bg1: [198, 46, 82],  bg2: [248, 102, 134], fg0: [158, 46, 74],  fg1: [255, 138, 166], fg2: [255, 226, 236] })
+      ];
+
+      // ============================================================
+      // 2. YÜKSEK DETAYLI 3D BUKET GEOMETRİSİ (TYPEDARRAY OPTİMİZASYONLU)
+      // ============================================================
+      const WAIST_Y = -0.36;
+
+      const rawStaticVerts = [];
+      const rawStaticTris = [];
+
+      function addStaticVert(x, y, z) {
+        const idx = rawStaticVerts.length / 3;
+        rawStaticVerts.push(x, y, z);
+        return idx;
+      }
+
+      function addStaticQuad(a, b, c, d, mat, bias = 0) {
+        rawStaticTris.push(a, b, c, mat, bias);
+        rawStaticTris.push(a, c, d, mat, bias);
+      }
+
+      function normalize3(x, y, z) {
+        const len = Math.sqrt(x * x + y * y + z * z) || 1;
+        return [x / len, y / len, z / len];
+      }
+
+      function cross3(ax, ay, az, bx, by, bz) {
+        return [
+          ay * bz - az * by,
+          az * bx - ax * bz,
+          ax * by - ay * bx
+        ];
+      }
+
+      // 13 rengarenk lale — komşu laleler farklı renklerde olacak şekilde dengeli yerleşim
+      const tulipConfigs = [
+        { bx: 0.00,  by: 0.96, bz: 0.00,  tx: 0.02,  ty: 1.0,  tz: 0.05,  scale: 0.36, mat: MAT.TULIP_PINK,   phase: 0.0 },
+
+        { bx: -0.28, by: 0.86, bz: 0.24,  tx: -0.26, ty: 0.95, tz: 0.24,  scale: 0.35, mat: MAT.TULIP_YELLOW, phase: 0.9 },
+        { bx: 0.30,  by: 0.84, bz: 0.22,  tx: 0.28,  ty: 0.94, tz: 0.22,  scale: 0.36, mat: MAT.TULIP_RED,    phase: 1.8 },
+        { bx: 0.22,  by: 0.88, bz: -0.26, tx: 0.22,  ty: 0.95, tz: -0.26, scale: 0.34, mat: MAT.TULIP_WHITE,  phase: 2.7 },
+        { bx: -0.25, by: 0.87, bz: -0.24, tx: -0.24, ty: 0.95, tz: -0.24, scale: 0.35, mat: MAT.TULIP_PURPLE, phase: 3.6 },
+
+        { bx: -0.58, by: 0.62, bz: 0.18,  tx: -0.56, ty: 0.80, tz: 0.18,  scale: 0.34, mat: MAT.TULIP_CORAL,  phase: 0.5 },
+        { bx: -0.34, by: 0.54, bz: 0.52,  tx: -0.34, ty: 0.78, tz: 0.52,  scale: 0.35, mat: MAT.TULIP_PURPLE, phase: 1.4 },
+        { bx: 0.06,  by: 0.50, bz: 0.58,  tx: 0.06,  ty: 0.76, tz: 0.58,  scale: 0.36, mat: MAT.TULIP_PINK,   phase: 2.3 },
+        { bx: 0.44,  by: 0.54, bz: 0.44,  tx: 0.44,  ty: 0.78, tz: 0.44,  scale: 0.34, mat: MAT.TULIP_YELLOW, phase: 3.1 },
+        { bx: 0.60,  by: 0.64, bz: 0.04,  tx: 0.58,  ty: 0.80, tz: 0.04,  scale: 0.35, mat: MAT.TULIP_CORAL,  phase: 4.0 },
+        { bx: 0.48,  by: 0.66, bz: -0.38, tx: 0.46,  ty: 0.80, tz: -0.38, scale: 0.34, mat: MAT.TULIP_PINK,   phase: 4.8 },
+        { bx: -0.02, by: 0.68, bz: -0.54, tx: -0.02, ty: 0.82, tz: -0.54, scale: 0.35, mat: MAT.TULIP_RED,    phase: 5.4 },
+        { bx: -0.48, by: 0.64, bz: -0.36, tx: -0.46, ty: 0.80, tz: -0.36, scale: 0.34, mat: MAT.TULIP_WHITE,  phase: 6.0 }
+      ];
+
+      const tulips = tulipConfigs.map((cfg) => {
+        const up = normalize3(cfg.tx, cfg.ty, cfg.tz);
+        const ref = Math.abs(up[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
+        const fwd = normalize3(...cross3(up[0], up[1], up[2], ref[0], ref[1], ref[2]));
+        const right = normalize3(...cross3(fwd[0], fwd[1], fwd[2], up[0], up[1], up[2]));
+        return { ...cfg, up, right, fwd };
+      });
+
+      function buildStem(tCfg) {
+        const segs = 11, sides = 6, rTop = 0.026, rBot = 0.022;
+        const waistX = tCfg.bx * 0.16, waistZ = tCfg.bz * 0.16;
+        const botX = -tCfg.bx * 0.18, botZ = -tCfg.bz * 0.18, botY = -0.96;
+        const midX = tCfg.bx * 0.48, midY = (WAIST_Y + tCfg.by) * 0.5 + 0.04, midZ = tCfg.bz * 0.48;
+
+        const ringIdx = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          let px, py, pz;
+          if (t < 0.24) {
+            const k = t / 0.24;
+            px = lerp(botX, waistX, k);
+            py = lerp(botY, WAIST_Y, k);
+            pz = lerp(botZ, waistZ, k);
+          } else {
+            const k = (t - 0.24) / 0.76;
+            const omt = 1 - k;
+            px = omt * omt * waistX + 2 * omt * k * midX + k * k * tCfg.bx;
+            py = omt * omt * WAIST_Y + 2 * omt * k * midY + k * k * (tCfg.by + 0.03);
+            pz = omt * omt * waistZ + 2 * omt * k * midZ + k * k * tCfg.bz;
+          }
+          const rad = lerp(rBot, rTop, t);
+          const ring = [];
+          for (let s = 0; s < sides; s++) {
+            const a = (s / sides) * Math.PI * 2;
+            ring.push(addStaticVert(px + Math.cos(a) * rad, py, pz + Math.sin(a) * rad));
+          }
+          ringIdx.push(ring);
+        }
+
+        for (let i = 0; i < segs; i++) {
+          const r0 = ringIdx[i], r1 = ringIdx[i + 1];
+          for (let s = 0; s < sides; s++) {
+            const sn = (s + 1) % sides;
+            addStaticQuad(r0[s], r0[sn], r1[sn], r1[s], MAT.STEM, 0);
+          }
+        }
+      }
+      tulips.forEach(buildStem);
+
+      function buildLeaf(angle, height, lean, width, twist) {
+        const rowsL = 12, colsL = 4;
+        const grid = [];
+        const dirX = Math.cos(angle), dirZ = Math.sin(angle);
+        const tanX = -dirZ, tanZ = dirX;
+
+        for (let r = 0; r <= rowsL; r++) {
+          const v = r / rowsL;
+          const row = [];
+          const w = width * Math.sin(Math.pow(v, 0.72) * Math.PI);
+          const radial = 0.09 + lean * Math.pow(v, 1.24) + 0.08 * Math.sin(v * Math.PI);
+          const y = WAIST_Y + 0.06 + v * height - 0.14 * Math.pow(v, 2.55);
+
+          for (let c = 0; c <= colsL; c++) {
+            const u = (c / colsL) * 2 - 1;
+            const cup = -0.048 * (1 - u * u) * Math.sin(v * Math.PI);
+            const tw = twist * v * u;
+            const px = (radial + cup) * dirX + (u * w) * tanX + tw * dirX * 0.2;
+            const pz = (radial + cup) * dirZ + (u * w) * tanZ + tw * dirZ * 0.2;
+            row.push(addStaticVert(px, y, pz));
+          }
+          grid.push(row);
+        }
+
+        for (let r = 0; r < rowsL; r++) {
+          const bias = (r / rowsL) * 0.12;
+          for (let c = 0; c < colsL; c++) {
+            addStaticQuad(grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c], MAT.LEAF, bias);
+          }
+        }
+      }
+
+      [
+        [0.15, 0.96, 0.44, 0.11, 0.06], [0.62, 0.88, 0.40, 0.10, -0.04],
+        [0.98, 1.06, 0.48, 0.12, -0.05], [1.52, 0.92, 0.42, 0.11, 0.04],
+        [2.15, 1.08, 0.50, 0.12, -0.06], [2.78, 0.98, 0.46, 0.11, 0.05],
+        [3.38, 1.04, 0.48, 0.12, -0.04], [3.95, 0.92, 0.43, 0.10, 0.05],
+        [4.48, 0.96, 0.45, 0.11, 0.06], [5.05, 1.02, 0.48, 0.12, -0.05],
+        [5.68, 0.90, 0.42, 0.10, 0.05], [0.42, 0.76, 0.34, 0.10, 0.03]
+      ].forEach(s => buildLeaf(...s));
+
+      function buildPaperSheet(centerAngle, span, topHeight, topRadius, layerOff, foldFreq, dipFront) {
+        const uSegs = 18, vSegs = 11, grid = [];
+        for (let j = 0; j <= vSegs; j++) {
+          const v = j / vSegs;
+          const row = [];
+          for (let i = 0; i <= uSegs; i++) {
+            const u = (i / uSegs) * 2 - 1;
+            const ang = centerAngle + u * span * (0.45 + 0.55 * v);
+            const pleat = Math.sin(u * Math.PI * foldFreq) * 0.042 * v;
+            const cornerLift = (1 - Math.abs(u) * 0.22);
+            const hLocal = topHeight * cornerLift - dipFront * (1 - u * u) * 0.22;
+            const y = WAIST_Y + v * (hLocal - WAIST_Y);
+            const rBase = lerp(0.19 + layerOff, topRadius + layerOff, Math.pow(v, 0.88));
+            const flare = 0.062 * Math.pow(v, 2.2) * (1 - 0.3 * Math.abs(u));
+            const r = rBase + pleat + flare;
+            row.push(addStaticVert(Math.cos(ang) * r, y, Math.sin(ang) * r));
+          }
+          grid.push(row);
+        }
+        for (let j = 0; j < vSegs; j++) {
+          for (let i = 0; i < uSegs; i++) {
+            const isEdge = (j === vSegs - 1 || i === 0 || i === uSegs - 1);
+            addStaticQuad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], isEdge ? MAT.PAPER_EDGE : MAT.PAPER, isEdge ? 0.14 : (j / vSegs) * 0.06);
+          }
+        }
+      }
+
+      buildPaperSheet(-Math.PI * 0.5, 1.15, 1.06, 0.94, 0.02, 2.5, 0.0);
+      buildPaperSheet(Math.PI * 0.96, 0.98, 0.92, 1.04, 0.04, 2.0, 0.0);
+      buildPaperSheet(0.06, 0.98, 0.94, 1.04, 0.04, 2.0, 0.0);
+      buildPaperSheet(Math.PI * 0.72, 0.76, 0.56, 0.76, 0.06, 1.5, 0.35);
+      buildPaperSheet(Math.PI * 0.28, 0.76, 0.52, 0.76, 0.075, 1.5, 0.35);
+      buildPaperSheet(-Math.PI * 0.78, 0.80, 0.98, 0.98, 0.055, 2.0, 0.0);
+      buildPaperSheet(-Math.PI * 0.22, 0.80, 1.00, 0.98, 0.055, 2.0, 0.0);
+
+      (function buildLowerPaperSkirt() {
+        const uSegs = 36, vSegs = 9, grid = [];
+        for (let j = 0; j <= vSegs; j++) {
+          const v = j / vSegs;
+          const row = [];
+          for (let i = 0; i <= uSegs; i++) {
+            const ang = (i / uSegs) * Math.PI * 2;
+            const fold = 0.048 * Math.cos(ang * 7 + 0.5) * v;
+            const jaggedBottom = 0.055 * Math.sin(ang * 5 + 0.8) * v;
+            const y = lerp(WAIST_Y + 0.02, -1.16 + jaggedBottom, v);
+            const r = lerp(0.21, 0.56, Math.pow(v, 0.92)) + fold;
+            row.push(addStaticVert(Math.cos(ang) * r, y, Math.sin(ang) * r));
+          }
+          grid.push(row);
+        }
+        for (let j = 0; j < vSegs; j++) {
+          const isEdge = (j === vSegs - 1);
+          for (let i = 0; i < uSegs; i++) {
+            addStaticQuad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], isEdge ? MAT.PAPER_EDGE : MAT.PAPER, isEdge ? 0.12 : 0.0);
+          }
+        }
+      })();
+
+      (function buildRibbonBand() {
+        const uSegs = 36, halfH = 0.090;
+        const profile = [
+          { y: WAIST_Y - halfH, r: 0.232 },
+          { y: WAIST_Y - halfH * 0.42, r: 0.242 },
+          { y: WAIST_Y + halfH * 0.42, r: 0.242 },
+          { y: WAIST_Y + halfH, r: 0.232 }
+        ];
+        const grid = [];
+        for (let j = 0; j < profile.length; j++) {
+          const row = [];
+          for (let i = 0; i <= uSegs; i++) {
+            const ang = (i / uSegs) * Math.PI * 2;
+            row.push(addStaticVert(Math.cos(ang) * profile[j].r, profile[j].y, Math.sin(ang) * profile[j].r));
+          }
+          grid.push(row);
+        }
+        for (let j = 0; j < profile.length - 1; j++) {
+          for (let i = 0; i < uSegs; i++) {
+            addStaticQuad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], MAT.RIBBON, 0.06);
+          }
+        }
+      })();
+
+      (function buildBowKnot() {
+        const uSegs = 16, vSegs = 10;
+        const cx = 0, cy = WAIST_Y - 0.01, cz = 0.275;
+        const rx = 0.115, ry = 0.098, rz = 0.074;
+        const grid = [];
+        for (let j = 0; j <= vSegs; j++) {
+          const phi = (j / vSegs) * Math.PI;
+          const row = [];
+          for (let i = 0; i <= uSegs; i++) {
+            const theta = (i / uSegs) * Math.PI * 2;
+            row.push(addStaticVert(
+              cx + rx * Math.sin(phi) * Math.cos(theta),
+              cy + ry * Math.cos(phi),
+              cz + rz * Math.sin(phi) * Math.sin(theta)
+            ));
+          }
+          grid.push(row);
+        }
+        for (let j = 0; j < vSegs; j++) {
+          for (let i = 0; i < uSegs; i++) {
+            addStaticQuad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], MAT.BOW, 0.12);
+          }
+        }
+      })();
+
+      function buildBowLoop(side) {
+        const segs = 32, wSegs = 4, grid = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs, a = t * Math.PI * 2;
+          const loopX = side * (0.04 + 0.43 * Math.pow(Math.sin(t * Math.PI), 0.75));
+          const loopY = WAIST_Y + 0.15 * Math.sin(a) + 0.04 * Math.sin(t * Math.PI);
+          const loopZ = 0.27 + 0.16 * Math.sin(t * Math.PI) + 0.06 * Math.cos(a);
+          const halfW = 0.045 + 0.086 * Math.sin(t * Math.PI);
+          const row = [];
+          for (let j = 0; j <= wSegs; j++) {
+            const u = (j / wSegs) * 2 - 1;
+            row.push(addStaticVert(loopX, loopY + u * halfW * 0.72, loopZ + u * halfW * 0.45 + (1 - u * u) * 0.028));
+          }
+          grid.push(row);
+        }
+        for (let i = 0; i < segs; i++) {
+          for (let j = 0; j < wSegs; j++) {
+            addStaticQuad(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j], MAT.BOW, 0.10);
+          }
+        }
+      }
+      buildBowLoop(-1);
+      buildBowLoop(1);
+
+      function buildRibbonTail(side, len, curveX, twistZ) {
+        const segs = 24, wSegs = 4, grid = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const px = side * (0.05 + curveX * Math.pow(t, 1.15) + 0.06 * Math.sin(t * Math.PI * 1.6));
+          const py = WAIST_Y - 0.04 - t * len;
+          const pz = 0.30 + 0.25 * Math.pow(t, 0.85) + twistZ * Math.sin(t * Math.PI);
+          const halfW = lerp(0.062, 0.084, Math.sin(t * Math.PI * 0.75)) * (t > 0.94 ? 0.82 : 1.0);
+          const tilt = side * 0.32 * Math.sin(t * Math.PI);
+          const row = [];
+          for (let j = 0; j <= wSegs; j++) {
+            const u = (j / wSegs) * 2 - 1;
+            const notch = t > 0.92 ? (1 - Math.abs(u)) * 0.045 * ((t - 0.92) / 0.08) : 0;
+            row.push(addStaticVert(px + u * halfW * Math.cos(tilt), py + notch, pz + u * halfW * Math.sin(tilt) + (1 - u * u) * 0.016));
+          }
+          grid.push(row);
+        }
+        for (let i = 0; i < segs; i++) {
+          for (let j = 0; j < wSegs; j++) {
+            addStaticQuad(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j], MAT.RIBBON, 0.08);
+          }
+        }
+      }
+      buildRibbonTail(-1, 0.92, 0.42, 0.06);
+      buildRibbonTail(1, 0.98, 0.26, 0.08);
+
+      // Statik geometriyi TypedArray + önceden hesaplanmış rüzgar sabitlerine aktar
+      const staticCount = rawStaticVerts.length / 3;
+      const staticVx = new Float32Array(staticCount);
+      const staticVy = new Float32Array(staticCount);
+      const staticVz = new Float32Array(staticCount);
+      const staticAbove = new Uint8Array(staticCount);
+      const staticSwayK = new Float32Array(staticCount);
+      const staticPhaseX = new Float32Array(staticCount);
+      const staticPhaseY = new Float32Array(staticCount);
+      const staticPhaseZ = new Float32Array(staticCount);
+
+      for (let i = 0; i < staticCount; i++) {
+        const x = rawStaticVerts[i * 3];
+        const y = rawStaticVerts[i * 3 + 1];
+        const z = rawStaticVerts[i * 3 + 2];
+        staticVx[i] = x;
+        staticVy[i] = y;
+        staticVz[i] = z;
+        if (y > WAIST_Y) {
+          const h = y - WAIST_Y;
+          staticAbove[i] = 1;
+          staticSwayK[i] = h * h * 0.032;
+          staticPhaseX[i] = y * 0.7 + z * 0.4;
+          staticPhaseY[i] = x * 0.5;
+          staticPhaseZ[i] = x * 0.6 + y * 0.5;
+        } else {
+          const d = WAIST_Y - y;
+          staticAbove[i] = 0;
+          staticSwayK[i] = d * d * 0.045;
+          staticPhaseX[i] = y * 2.2;
+          staticPhaseY[i] = 0;
+          staticPhaseZ[i] = x * 1.8;
+        }
+      }
+
+      const staticTriCount = rawStaticTris.length / 5;
+      const staticTriA = new Uint16Array(staticTriCount);
+      const staticTriB = new Uint16Array(staticTriCount);
+      const staticTriC = new Uint16Array(staticTriCount);
+      const staticTriMat = new Uint8Array(staticTriCount);
+      const staticTriBias = new Float32Array(staticTriCount);
+
+      for (let i = 0; i < staticTriCount; i++) {
+        const b = i * 5;
+        staticTriA[i] = rawStaticTris[b];
+        staticTriB[i] = rawStaticTris[b + 1];
+        staticTriC[i] = rawStaticTris[b + 2];
+        staticTriMat[i] = rawStaticTris[b + 3];
+        staticTriBias[i] = rawStaticTris[b + 4];
+      }
+      rawStaticVerts.length = 0;
+      rawStaticTris.length = 0;
+
+      // 105 zarif küçük dolgu çiçeği kümesi
+      const FILLER_COUNT = 105;
+      const fillerX = new Float32Array(FILLER_COUNT);
+      const fillerY = new Float32Array(FILLER_COUNT);
+      const fillerZ = new Float32Array(FILLER_COUNT);
+      const fillerMat = new Uint8Array(FILLER_COUNT);
+      const fillerSize = new Uint8Array(FILLER_COUNT);
+      const fillerPhase = new Float32Array(FILLER_COUNT);
+
+      let seed = 2026;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      }
+
+      for (let i = 0; i < FILLER_COUNT; i++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = 0.20 + rand() * 0.60;
+        fillerY[i] = 0.44 + (1 - rad * 0.64) * 0.56 + (rand() - 0.5) * 0.24;
+        fillerX[i] = Math.cos(ang) * rad;
+        fillerZ[i] = Math.sin(ang) * rad;
+        const rPick = rand();
+        fillerMat[i] = rPick < 0.48 ? MAT.FILLER_WHITE : (rPick < 0.78 ? MAT.FILLER_PINK : MAT.FILLER_GREEN);
+        const sPick = rand();
+        fillerSize[i] = sPick < 0.28 ? 3 : (sPick < 0.72 ? 2 : 1);
+        fillerPhase[i] = rand() * Math.PI * 2;
+      }
+
+      // Dinamik nefes alan 6 yapraklı 3D lale başları — doğrusal ön-hesaplamalı
+      const PETALS_PER_TULIP = 6;
+      const PETAL_U = 4;
+      const PETAL_V = 6;
+      const VERTS_PER_PETAL = (PETAL_U + 1) * (PETAL_V + 1);
+      const VERTS_PER_TULIP = PETALS_PER_TULIP * VERTS_PER_PETAL;
+      const TRIS_PER_PETAL = PETAL_U * PETAL_V * 2;
+
+      const tulipCount = tulips.length;
+      const totalTulipVerts = tulipCount * VERTS_PER_TULIP;
+      const totalTulipTris = tulipCount * PETALS_PER_TULIP * TRIS_PER_PETAL;
+
+      const tulipPhases = new Float32Array(tulips.map(t => t.phase));
+      const tulipBasePos = new Float32Array(totalTulipVerts * 3);
+      const tulipOpenDelta = new Float32Array(totalTulipVerts * 3);
+      const tulipPos = new Float32Array(totalTulipVerts * 3);
+      const tulipVertV = new Float32Array(totalTulipVerts);
+      const tulipTriA = new Uint16Array(totalTulipTris);
+      const tulipTriB = new Uint16Array(totalTulipTris);
+      const tulipTriC = new Uint16Array(totalTulipTris);
+      const tulipTriBaseMat = new Uint8Array(totalTulipTris);
+      const tulipTriBias = new Float32Array(totalTulipTris);
+
+      {
+        let tCursor = 0;
+        for (let ti = 0; ti < tulipCount; ti++) {
+          const t = tulips[ti];
+          const baseMat = t.mat;
+          const scale = t.scale;
+
+          for (let pi = 0; pi < PETALS_PER_TULIP; pi++) {
+            const vBase = (ti * PETALS_PER_TULIP + pi) * VERTS_PER_PETAL;
+            const isInner = (pi % 2 === 0);
+            const baseAng = (pi * Math.PI) / 3 + (isInner ? 0.0 : 0.08);
+            const rScale = isInner ? 0.83 : 1.0;
+            const hScale = isInner ? 0.95 : 1.02;
+
+            for (let iv = 0; iv <= PETAL_V; iv++) {
+              const v = iv / PETAL_V;
+              const belly = Math.sin(v * Math.PI * 0.90);
+              const baseCupR = rScale * (0.045 + 0.365 * Math.pow(belly, 0.72));
+              const openCupR = rScale * Math.pow(v, 1.55);
+              const halfSpan = 0.65 * Math.sin(Math.pow(v, 0.70) * Math.PI);
+              const ly = v * 0.98 * hScale * scale;
+
+              for (let iu = 0; iu <= PETAL_U; iu++) {
+                const u = (iu / PETAL_U) * 2 - 1;
+                const vIdx = vBase + iv * (PETAL_U + 1) + iu;
+                const edgeLift = 0.045 * (1 - u * u) * v;
+                tulipVertV[vIdx] = clamp(v + edgeLift, 0, 1);
+
+                const ang = baseAng + u * halfSpan;
+                const uScale = (1.0 - 0.14 * u * u * (1.0 - 0.35 * v)) * scale;
+                const ca = Math.cos(ang), sa = Math.sin(ang);
+
+                const rB = baseCupR * uScale;
+                const lxB = ca * rB, lzB = sa * rB;
+                const p3 = vIdx * 3;
+                tulipBasePos[p3]     = t.bx + lxB * t.right[0] + ly * t.up[0] + lzB * t.fwd[0];
+                tulipBasePos[p3 + 1] = t.by + lxB * t.right[1] + ly * t.up[1] + lzB * t.fwd[1];
+                tulipBasePos[p3 + 2] = t.bz + lxB * t.right[2] + ly * t.up[2] + lzB * t.fwd[2];
+
+                const rO = openCupR * uScale;
+                const lxO = ca * rO, lzO = sa * rO;
+                tulipOpenDelta[p3]     = lxO * t.right[0] + lzO * t.fwd[0];
+                tulipOpenDelta[p3 + 1] = lxO * t.right[1] + lzO * t.fwd[1];
+                tulipOpenDelta[p3 + 2] = lxO * t.right[2] + lzO * t.fwd[2];
+              }
+            }
+
+            const bias = isInner ? -0.05 : 0.04;
+            for (let iv = 0; iv < PETAL_V; iv++) {
+              for (let iu = 0; iu < PETAL_U; iu++) {
+                const a = vBase + iv * (PETAL_U + 1) + iu;
+                const b = a + 1;
+                const c = a + (PETAL_U + 1) + 1;
+                const d = a + (PETAL_U + 1);
+
+                tulipTriA[tCursor] = a; tulipTriB[tCursor] = b; tulipTriC[tCursor] = c;
+                tulipTriBaseMat[tCursor] = baseMat; tulipTriBias[tCursor] = bias;
+                tCursor++;
+
+                tulipTriA[tCursor] = a; tulipTriB[tCursor] = c; tulipTriC[tCursor] = d;
+                tulipTriBaseMat[tCursor] = baseMat; tulipTriBias[tCursor] = bias;
+                tCursor++;
+              }
+            }
+          }
+        }
+      }
+
+      function updateTulips(time) {
+        const t115 = time * 1.15;
+        const stride = VERTS_PER_TULIP * 3;
+        for (let ti = 0; ti < tulipCount; ti++) {
+          const breath = 0.5 + 0.5 * Math.sin(t115 + tulipPhases[ti]);
+          const openAmt = 0.05 + breath * 0.17;
+          const start = ti * stride;
+          const end = start + stride;
+          for (let i = start; i < end; i++) {
+            tulipPos[i] = tulipBasePos[i] + openAmt * tulipOpenDelta[i];
+          }
+        }
+      }
+
+      // ============================================================
+      // 3. RENKLİ DÖKÜLEN 3D YAPRAKLAR, ARKA PLAN TOZU VE DOKUNMA DAĞILMA EFEKTİ
+      // ============================================================
+      const FALLING_PETAL_MATS = [
+        MAT.TULIP_PINK_LIGHT,
+        MAT.TULIP_RED_LIGHT,
+        MAT.TULIP_YELLOW_LIGHT,
+        MAT.TULIP_PURPLE_LIGHT,
+        MAT.TULIP_CORAL_LIGHT,
+        MAT.TULIP_WHITE_LIGHT
+      ];
+
+      const FALLING_COUNT = 24;
+      const fallingPetals = new Array(FALLING_COUNT);
+
+      function resetFallingPetal(p, randomY) {
+        p.x = (Math.random() - 0.5) * 3.1;
+        p.y = randomY ? (Math.random() * 3.4 - 1.7) : (1.65 + Math.random() * 0.8);
+        p.z = (Math.random() - 0.5) * 2.2;
+        p.vy = 0.13 + Math.random() * 0.14;
+        p.vxDrift = (Math.random() - 0.5) * 0.08;
+        p.rx = Math.random() * Math.PI * 2;
+        p.ry = Math.random() * Math.PI * 2;
+        p.rz = Math.random() * Math.PI * 2;
+        p.vrx = (Math.random() - 0.5) * 1.4;
+        p.vry = (Math.random() - 0.5) * 1.6;
+        p.vrz = (Math.random() - 0.5) * 1.2;
+        p.swayPhase = Math.random() * Math.PI * 2;
+        p.swayFreq = 0.7 + Math.random() * 0.8;
+        p.size = 0.072 + Math.random() * 0.050;
+        p.mat = FALLING_PETAL_MATS[Math.floor(Math.random() * FALLING_PETAL_MATS.length)];
+        return p;
+      }
+
+      for (let i = 0; i < FALLING_COUNT; i++) {
+        fallingPetals[i] = resetFallingPetal({}, true);
+      }
+
+      const petalLocalPts = [
+        [ 0.00,  1.00,  0.10],
+        [-0.62,  0.62,  0.00],
+        [ 0.62,  0.62,  0.00],
+        [-0.84, -0.05, -0.08],
+        [ 0.84, -0.05, -0.08],
+        [-0.56, -0.68,  0.02],
+        [ 0.56, -0.68,  0.02],
+        [ 0.00, -1.00,  0.08]
+      ];
+      const petalLocalTris = [
+        [0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4], [4, 5, 6], [5, 7, 6]
+      ];
+      const pWorld = new Float32Array(8 * 3);
+      const pScreenX = new Float32Array(8);
+      const pScreenY = new Float32Array(8);
+
+      // Toz zerreciklerini renk grubuna göre ayır (kare başına sadece 2 fillStyle değişimi)
+      const DUST_COUNT = 74;
+      const DUST_CHARS = ['.', '.', '.', '+', '+', '*'];
+      const dustMotes = [];
+      for (let i = 0; i < DUST_COUNT; i++) {
+        dustMotes.push({
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.35) * 0.008,
+          vy: 0.004 + Math.random() * 0.009,
+          char: DUST_CHARS[Math.floor(Math.random() * DUST_CHARS.length)],
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.8 + Math.random() * 1.8,
+          isWarm: Math.random() > 0.35 ? 1 : 0
+        });
+      }
+      dustMotes.sort((a, b) => b.isWarm - a.isWarm);
+
+      // Dokununca / çift tıklayınca dağılan rengarenk yaprak ve parıltılar
+      const MAX_BURST_PARTICLES = 70;
+      const burstParticles = [];
+      const BURST_PETAL_COLORS = [
+        ['#f36b96', '#ffd2e1'], // pembe
+        ['#e63946', '#ffb4b9'], // kırmızı
+        ['#f4c430', '#fff2b2'], // sarı
+        ['#b072e8', '#ebd6ff'], // mor
+        ['#f4845f', '#ffd8c4'], // mercan
+        ['#e8e2d8', '#ffffff']  // krem beyaz
+      ];
+      const BURST_SPARKLE_COLORS = ['#ffe6bc', '#fff4e0', '#ffbfd2', '#e4c7ff', '#ffd29d'];
+      const BURST_SPARKLE_CHARS = ['.', '+', '*', '♡'];
+
+      let perfScale = 1.0;
+
+      function spawnTapBurst(screenX, screenY, isDouble) {
+        const cap = Math.max(28, Math.round(MAX_BURST_PARTICLES * perfScale));
+        const rawPetals = isDouble ? (8 + Math.floor(Math.random() * 3)) : (6 + Math.floor(Math.random() * 3));
+        const rawSparkles = isDouble ? (11 + Math.floor(Math.random() * 4)) : (8 + Math.floor(Math.random() * 4));
+
+        const petalCount = Math.max(4, Math.round(rawPetals * (0.65 + 0.35 * perfScale)));
+        const sparkleCount = Math.max(6, Math.round(rawSparkles * (0.65 + 0.35 * perfScale)));
+
+        const needed = petalCount + sparkleCount;
+        if (burstParticles.length + needed > cap) {
+          burstParticles.splice(0, Math.min(burstParticles.length, burstParticles.length + needed - cap));
+        }
+
+        for (let i = 0; i < petalCount; i++) {
+          const ang = (Math.PI * 2 * i) / petalCount + (Math.random() - 0.5) * 0.55;
+          const spd = (isDouble ? 54 : 42) + Math.random() * 58;
+          const palette = BURST_PETAL_COLORS[Math.floor(Math.random() * BURST_PETAL_COLORS.length)];
+          burstParticles.push({
+            type: 0,
+            x: screenX + (Math.random() - 0.5) * 8,
+            y: screenY + (Math.random() - 0.5) * 8,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (38 + Math.random() * 42),
+            gravity: 62 + Math.random() * 34,
+            drag: 0.965,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 4.4,
+            flip: Math.random() * Math.PI * 2,
+            vflip: 2.2 + Math.random() * 3.0,
+            swayPhase: Math.random() * Math.PI * 2,
+            swayAmp: 16 + Math.random() * 20,
+            size: 5.5 + Math.random() * 4.2,
+            colorBase: palette[0],
+            colorTip: palette[1],
+            age: 0,
+            life: 1.55 + Math.random() * 0.85
+          });
+        }
+
+        for (let i = 0; i < sparkleCount; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (isDouble ? 36 : 28) + Math.random() * 72;
+          const sz = Math.round(10 + Math.random() * 4.5);
+          burstParticles.push({
+            type: 1,
+            x: screenX + (Math.random() - 0.5) * 10,
+            y: screenY + (Math.random() - 0.5) * 10,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (26 + Math.random() * 44),
+            gravity: 34 + Math.random() * 24,
+            drag: 0.955,
+            swayPhase: Math.random() * Math.PI * 2,
+            swayAmp: 10 + Math.random() * 14,
+            char: BURST_SPARKLE_CHARS[Math.floor(Math.random() * BURST_SPARKLE_CHARS.length)],
+            font: `${sz}px "JetBrains Mono", "Segoe UI Symbol", "Roboto", sans-serif`,
+            color: BURST_SPARKLE_COLORS[Math.floor(Math.random() * BURST_SPARKLE_COLORS.length)],
+            twinklePhase: Math.random() * Math.PI * 2,
+            age: 0,
+            life: 1.40 + Math.random() * 0.95
+          });
+        }
+      }
+
+      function updateAndDrawBurstParticles(dt, time) {
+        if (burstParticles.length === 0) return;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const dt60 = dt * 60;
+        const t31 = time * 3.1;
+        const t75 = time * 7.5;
+        let lastFont = '';
+
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const p = burstParticles[i];
+          p.age += dt;
+          if (p.age >= p.life) {
+            const last = burstParticles.pop();
+            if (i < burstParticles.length) burstParticles[i] = last;
+            continue;
+          }
+
+          const progress = p.age / p.life;
+          const damp = Math.pow(p.drag, dt60);
+          p.vx *= damp;
+          p.vy = p.vy * damp + p.gravity * dt;
+
+          p.x += p.vx * dt + Math.sin(t31 + p.swayPhase) * p.swayAmp * dt;
+          p.y += p.vy * dt;
+
+          const fadeIn = p.age * 14 < 1 ? p.age * 14 : 1;
+          const fadeOut = Math.pow(1 - progress, 1.45);
+          const alpha = fadeIn * fadeOut;
+
+          if (p.type === 0) {
+            p.rot += p.vrot * dt;
+            p.flip += p.vflip * dt;
+            const flipScale = 0.35 + 0.65 * Math.abs(Math.cos(p.flip));
+            const s = p.size;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.scale(1, flipScale);
+            ctx.globalAlpha = alpha * 0.92;
+
+            ctx.fillStyle = p.colorBase;
+            ctx.beginPath();
+            ctx.moveTo(0, -s);
+            ctx.bezierCurveTo(s * 0.85, -s * 0.55, s * 0.80, s * 0.65, 0, s);
+            ctx.bezierCurveTo(-s * 0.80, s * 0.65, -s * 0.85, -s * 0.55, 0, -s);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.globalAlpha = alpha * 0.55;
+            ctx.fillStyle = p.colorTip;
+            ctx.beginPath();
+            ctx.ellipse(0, -s * 0.36, s * 0.34, s * 0.42, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+          } else {
+            const twinkle = 0.62 + 0.38 * Math.sin(t75 + p.twinklePhase);
+            ctx.globalAlpha = alpha * twinkle;
+            ctx.fillStyle = p.color;
+            if (p.font !== lastFont) {
+              ctx.font = p.font;
+              lastFont = p.font;
+            }
+            ctx.fillText(p.char, p.x, p.y);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 4. EKRAN, BİRLEŞİK GLYPH ATLAS, WEBGL GPU HIZLANDIRICI VE YEDEK BLITTER
+      // ============================================================
+      let W = 0, H = 0, dpr = 1;
+      let canvasW = 0, canvasH = 0;
+      let isMobileLayout = false;
+      let cols = 0, rows = 0;
+      let cellW = 4, cellH = 6;
+      let tilePxW = 4, tilePxH = 6;
+
+      let zBuf = new Float32Array(0);
+      let matBuf = new Uint8Array(0);
+      let shadeBuf = new Uint8Array(0);
+      let cellData = new Uint8Array(0);
+
+      let prevDirtyY0 = 0, prevDirtyY1 = -1;
+
+      const extPatterns = new Array(MAT_COUNT);
+      let rowPatternShifts = new Uint8Array(0);
+
+      const atlasCanvas = document.createElement('canvas');
+      let atlasCols = 6, atlasRows = 4;
+      let atlasW = 1, atlasH = 1;
+
+      const glCanvas = document.createElement('canvas');
+      let gl = null;
+      let useWebGL = false;
+      let glMaxTexSize = 2048;
+      let glProg = null;
+      let glCellTex = null;
+      let glAtlasTex = null;
+      let glUniforms = null;
+
+      const fallbackCanvas = document.createElement('canvas');
+      let fallbackCtx = null;
+      let fallbackImgData = null;
+      let fallbackU32 = null;
+      let atlasU32 = null;
+
+      function initWebGL() {
+        try {
+          gl = glCanvas.getContext('webgl', {
+            alpha: true,
+            premultipliedAlpha: true,
+            antialias: false,
+            depth: false,
+            stencil: false,
+            preserveDrawingBuffer: false,
+            powerPreference: 'high-performance'
+          });
+          if (!gl) return false;
+
+          glMaxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+
+          const vsSrc = `
+            attribute vec2 a_pos;
+            void main() {
+              gl_Position = vec4(a_pos, 0.0, 1.0);
+            }
+          `;
+          const fsSrc = `
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
+            precision mediump float;
+            #endif
+            uniform sampler2D u_cellTex;
+            uniform sampler2D u_atlasTex;
+            uniform vec2 u_canvasSize;
+            uniform vec2 u_tileSize;
+            uniform vec2 u_gridSize;
+            uniform vec2 u_atlasSize;
+            uniform float u_atlasCols;
+            uniform float u_numGlyphs;
+            uniform float u_shadeLevels;
+
+            void main() {
+              vec2 fragPx = vec2(gl_FragCoord.x, u_canvasSize.y - gl_FragCoord.y);
+              vec2 cellCoord = floor(fragPx / u_tileSize);
+              vec4 cell = texture2D(u_cellTex, (cellCoord + 0.5) / u_gridSize);
+              if (cell.a < 0.5) discard;
+
+              float mat = floor(cell.r * 255.0 + 0.5);
+              float shade = floor(cell.g * 255.0 + 0.5);
+              float gIdx = floor(cell.b * 255.0 + 0.5);
+
+              float matRow = floor((mat + 0.01) / u_atlasCols);
+              float matCol = mat - matRow * u_atlasCols;
+
+              vec2 localPx = fragPx - cellCoord * u_tileSize;
+              vec2 atlasPx = vec2(
+                (matCol * u_numGlyphs + gIdx) * u_tileSize.x + localPx.x,
+                (matRow * u_shadeLevels + shade) * u_tileSize.y + localPx.y
+              );
+
+              gl_FragColor = texture2D(u_atlasTex, atlasPx / u_atlasSize);
+            }
+          `;
+
+          function compile(type, src) {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+              gl.deleteShader(sh);
+              return null;
+            }
+            return sh;
+          }
+
+          const vs = compile(gl.VERTEX_SHADER, vsSrc);
+          const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+          if (!vs || !fs) return false;
+
+          glProg = gl.createProgram();
+          gl.attachShader(glProg, vs);
+          gl.attachShader(glProg, fs);
+          gl.linkProgram(glProg);
+          if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) return false;
+
+          gl.useProgram(glProg);
+
+          const vbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          const posLoc = gl.getAttribLocation(glProg, 'a_pos');
+          gl.enableVertexAttribArray(posLoc);
+          gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+          function makeTex(unit) {
+            const tex = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            return tex;
+          }
+
+          glCellTex = makeTex(0);
+          glAtlasTex = makeTex(1);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+
+          glUniforms = {
+            cellTex: gl.getUniformLocation(glProg, 'u_cellTex'),
+            atlasTex: gl.getUniformLocation(glProg, 'u_atlasTex'),
+            canvasSize: gl.getUniformLocation(glProg, 'u_canvasSize'),
+            tileSize: gl.getUniformLocation(glProg, 'u_tileSize'),
+            gridSize: gl.getUniformLocation(glProg, 'u_gridSize'),
+            atlasSize: gl.getUniformLocation(glProg, 'u_atlasSize'),
+            atlasCols: gl.getUniformLocation(glProg, 'u_atlasCols'),
+            numGlyphs: gl.getUniformLocation(glProg, 'u_numGlyphs'),
+            shadeLevels: gl.getUniformLocation(glProg, 'u_shadeLevels')
+          };
+
+          gl.uniform1i(glUniforms.cellTex, 0);
+          gl.uniform1i(glUniforms.atlasTex, 1);
+          gl.uniform1f(glUniforms.numGlyphs, NUM_GLYPHS);
+          gl.uniform1f(glUniforms.shadeLevels, SHADE_LEVELS);
+          gl.clearColor(0, 0, 0, 0);
+
+          glCanvas.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+            useWebGL = false;
+            prepareFallbackBuffers();
+          });
+
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      const webglSupported = initWebGL();
+      useWebGL = webglSupported;
+
+      const bgCanvas = document.createElement('canvas');
+      const bgCtx = bgCanvas.getContext('2d');
+
+      const GOD_RAY_SPECS = [
+        { angle: 0.42, width: 0.18, speed: 0.35, phase: 0.0, alpha: 0.075 },
+        { angle: 0.64, width: 0.24, speed: 0.28, phase: 1.7, alpha: 0.090 },
+        { angle: 0.88, width: 0.19, speed: 0.42, phase: 3.1, alpha: 0.070 },
+        { angle: 1.12, width: 0.16, speed: 0.31, phase: 4.8, alpha: 0.055 }
+      ];
+      const godRayCache = new Array(GOD_RAY_SPECS.length);
+
+      function renderStaticBackdropAndRays() {
+        bgCanvas.width = Math.max(1, W);
+        bgCanvas.height = Math.max(1, H);
+
+        const baseGrad = bgCtx.createRadialGradient(
+          W * 0.16, H * 0.12, 10,
+          W * 0.5, H * 0.55, Math.max(W, H) * 0.95
+        );
+        baseGrad.addColorStop(0, '#1c140d');
+        baseGrad.addColorStop(0.32, '#0d0907');
+        baseGrad.addColorStop(0.7, '#070504');
+        baseGrad.addColorStop(1, '#040303');
+        bgCtx.fillStyle = baseGrad;
+        bgCtx.fillRect(0, 0, W, H);
+
+        const sunGlow = bgCtx.createRadialGradient(
+          -W * 0.04, -H * 0.04, 0,
+          W * 0.05, H * 0.04, Math.max(W, H) * 0.72
+        );
+        sunGlow.addColorStop(0, 'rgba(255, 222, 172, 0.24)');
+        sunGlow.addColorStop(0.28, 'rgba(235, 178, 118, 0.10)');
+        sunGlow.addColorStop(0.62, 'rgba(180, 118, 72, 0.03)');
+        sunGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        bgCtx.fillStyle = sunGlow;
+        bgCtx.fillRect(0, 0, W, H);
+
+        const rayLen = Math.hypot(W, H) * 1.15;
+        for (let i = 0; i < GOD_RAY_SPECS.length; i++) {
+          const r = GOD_RAY_SPECS[i];
+          const grad = ctx.createLinearGradient(0, 0, rayLen * 0.85, 0);
+          const a = r.alpha;
+          grad.addColorStop(0, `rgba(255, 224, 178, ${a})`);
+          grad.addColorStop(0.38, `rgba(240, 192, 134, ${(a * 0.48).toFixed(4)})`);
+          grad.addColorStop(0.75, `rgba(215, 152, 95, ${(a * 0.12).toFixed(4)})`);
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          const halfW = r.width * 0.5;
+          godRayCache[i] = {
+            grad,
+            x1: Math.cos(-halfW) * rayLen,
+            y1: Math.sin(-halfW) * rayLen,
+            x2: Math.cos(halfW) * rayLen,
+            y2: Math.sin(halfW) * rayLen
+          };
+        }
+      }
+
+      function prepareFallbackBuffers() {
+        fallbackCanvas.width = canvasW;
+        fallbackCanvas.height = canvasH;
+        fallbackCtx = fallbackCanvas.getContext('2d');
+        fallbackImgData = fallbackCtx.createImageData(canvasW, canvasH);
+        fallbackU32 = new Uint32Array(fallbackImgData.data.buffer);
+        const aCtx = atlasCanvas.getContext('2d', { alpha: false });
+        atlasU32 = new Uint32Array(aCtx.getImageData(0, 0, atlasW, atlasH).data.buffer);
+      }
+
+      function buildGlyphAtlases() {
+        const blockW = NUM_GLYPHS * tilePxW;
+        const blockH = SHADE_LEVELS * tilePxH;
+
+        // GPU doku sınırına en uygun karemsi atlas dizilimini otomatik seç
+        let bestScore = Infinity;
+        let foundFit = false;
+        atlasCols = 6;
+        atlasRows = Math.ceil(MAT_COUNT / 6);
+
+        for (let c = 1; c <= MAT_COUNT; c++) {
+          const r = Math.ceil(MAT_COUNT / c);
+          const w = c * blockW;
+          const h = r * blockH;
+          if (w <= glMaxTexSize && h <= glMaxTexSize) {
+            const score = Math.max(w, h);
+            if (!foundFit || score < bestScore) {
+              foundFit = true;
+              bestScore = score;
+              atlasCols = c;
+              atlasRows = r;
+            }
+          }
+        }
+
+        atlasW = atlasCols * blockW;
+        atlasH = atlasRows * blockH;
+        atlasCanvas.width = atlasW;
+        atlasCanvas.height = atlasH;
+
+        const aCtx = atlasCanvas.getContext('2d', { alpha: false });
+        const latinFontPx = Math.max(5, Math.round(tilePxH * 0.90));
+        const heartFontPx = Math.max(5, Math.round(tilePxH * 0.86));
+        const arFontPx = Math.max(6, Math.round(tilePxH * 0.94));
+
+        const latinFont = `600 ${latinFontPx}px "JetBrains Mono", "Fira Code", Consolas, Menlo, "Roboto", "Segoe UI", monospace`;
+        const heartFont = `600 ${heartFontPx}px "Segoe UI Symbol", "Noto Sans Symbols", "Roboto", "Segoe UI", sans-serif`;
+        const arFont = `600 ${arFontPx}px "Noto Sans Arabic", "Roboto", "Segoe UI", "Tahoma", "Arial", sans-serif`;
+
+        aCtx.font = arFont;
+        const arStripW = AR_SLOTS * tilePxW;
+        const arMeasuredW = aCtx.measureText(AR_WORD).width || arStripW;
+        const arScaleX = arMeasuredW > arStripW * 0.90 ? (arStripW * 0.90) / arMeasuredW : 1.0;
+
+        aCtx.textBaseline = 'middle';
+        aCtx.textAlign = 'center';
+
+        for (let m = 0; m < MAT_COUNT; m++) {
+          const pal = PALETTES[m];
+          const mx = (m % atlasCols) * blockW;
+          const my = Math.floor(m / atlasCols) * blockH;
+
+          for (let s = 0; s < SHADE_LEVELS; s++) {
+            const sy = my + s * tilePxH;
+            const cy = sy + tilePxH * 0.53;
+
+            aCtx.fillStyle = pal.bg[s];
+            aCtx.fillRect(mx, sy, blockW, tilePxH);
+
+            aCtx.fillStyle = pal.fg[s];
+
+            aCtx.save();
+            aCtx.beginPath();
+            aCtx.rect(mx + AR_START_COL * tilePxW, sy, arStripW, tilePxH);
+            aCtx.clip();
+            try { aCtx.direction = 'rtl'; } catch (_) {}
+            aCtx.font = arFont;
+            aCtx.translate(mx + AR_START_COL * tilePxW + arStripW * 0.5, sy + tilePxH * 0.55);
+            if (arScaleX !== 1.0) aCtx.scale(arScaleX, 1);
+            aCtx.fillText(AR_WORD, 0, 0);
+            aCtx.restore();
+
+            aCtx.font = latinFont;
+            for (let g = AR_SLOTS; g < NUM_GLYPHS; g++) {
+              const ch = GLYPHS[g];
+              if (ch === ' ') continue;
+              const cx = mx + g * tilePxW + tilePxW * 0.5;
+              if (ch === '♡') {
+                aCtx.font = heartFont;
+                aCtx.fillText(ch, cx, sy + tilePxH * 0.54);
+                aCtx.font = latinFont;
+              } else {
+                aCtx.fillText(ch, cx, cy);
+              }
+            }
+          }
+        }
+
+        if (webglSupported && atlasW <= glMaxTexSize && atlasH <= glMaxTexSize) {
+          useWebGL = true;
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, glAtlasTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+          gl.uniform2f(glUniforms.atlasSize, atlasW, atlasH);
+          gl.uniform1f(glUniforms.atlasCols, atlasCols);
+          gl.uniform2f(glUniforms.tileSize, tilePxW, tilePxH);
+        } else {
+          useWebGL = false;
+          prepareFallbackBuffers();
+        }
+      }
+
+      function buildPatternTables() {
+        rowPatternShifts = new Uint8Array(MAT_COUNT * rows);
+        for (let m = 0; m < MAT_COUNT; m++) {
+          const pat = MAT_PATTERN_IDX[m];
+          const pLen = pat.length;
+          const ext = new Uint8Array(cols + pLen);
+          for (let i = 0; i < ext.length; i++) ext[i] = pat[i % pLen];
+          extPatterns[m] = ext;
+
+          const base = m * rows;
+          for (let gy = 0; gy < rows; gy++) {
+            rowPatternShifts[base + gy] = (gy * 11) % pLen;
+          }
+        }
+      }
+
+      function resize() {
+        const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+        const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        const newW = Math.max(1, Math.round(vw || window.innerWidth));
+        const newH = Math.max(1, Math.round(vh || window.innerHeight));
+        const aspect = newW / newH;
+        const newMobile = newW < 600 || (aspect < 0.72 && newW < 820);
+        const newDpr = Math.min(window.devicePixelRatio || 1, newMobile ? (webglSupported ? 2.5 : 1.5) : 2);
+
+        if (newW === W && newH === H && newDpr === dpr) return;
+
+        W = newW;
+        H = newH;
+        isMobileLayout = newMobile;
+        dpr = newDpr;
+
+        canvasW = Math.round(W * dpr);
+        canvasH = Math.round(H * dpr);
+        canvas.width = canvasW;
+        canvas.height = canvasH;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Telefonlar için 2 kat yüksek grid çözünürlüğü (185–240 satır)
+        const desiredRows = isMobileLayout
+          ? clamp(Math.round(H / 3.5), 185, 240)
+          : clamp(Math.round(H / 5.45), 150, 195);
+
+        const rawCellH = H / desiredRows;
+        const minCellCss = isMobileLayout ? 2.8 : 4.8;
+        tilePxH = Math.max(Math.round(minCellCss * dpr), Math.round(rawCellH * dpr));
+        tilePxW = Math.max(5, Math.round(minCellCss * 0.64 * dpr), Math.round(tilePxH * 0.64));
+
+        cellH = tilePxH / dpr;
+        cellW = tilePxW / dpr;
+        rows = Math.ceil(H / cellH);
+        cols = Math.ceil(W / cellW);
+
+        const total = cols * rows;
+        zBuf = new Float32Array(total);
+        zBuf.fill(-1e9);
+        matBuf = new Uint8Array(total);
+        shadeBuf = new Uint8Array(total);
+        cellData = new Uint8Array(total * 4);
+        prevDirtyY0 = rows;
+        prevDirtyY1 = -1;
+
+        buildPatternTables();
+        renderStaticBackdropAndRays();
+
+        if (webglSupported) {
+          glCanvas.width = canvasW;
+          glCanvas.height = canvasH;
+          gl.viewport(0, 0, canvasW, canvasH);
+          gl.uniform2f(glUniforms.canvasSize, canvasW, canvasH);
+          gl.uniform2f(glUniforms.gridSize, cols, rows);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, glCellTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, cellData);
+        }
+
+        buildGlyphAtlases();
+
+        if (!splashDismissed) {
+          renderFrame(performance.now(), 0.016);
+        }
+      }
+
+      window.addEventListener('resize', resize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resize);
+      }
+
+      // ============================================================
+      // 5. ETKİLEŞİM (SÜRÜKLEME + KISA DOKUNUŞ / ÇİFT TIKLAMA DAĞILMA)
+      // ============================================================
+      let rotY = -0.18;
+      let rotX = 0.06;
+      let velY = 0;
+      let velX = 0;
+
+      let activePointerId = null;
+      let isDragging = false;
+      let lastX = 0, lastY = 0, downX = 0, downY = 0, downTime = 0, movedDist = 0;
+      let hasDraggedOnce = false;
+      let lastInteractTime = -10;
+      let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!splashDismissed || noteOpen) return;
+        if (activePointerId !== null) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        activePointerId = e.pointerId;
+        isDragging = true;
+        canvas.classList.add('dragging');
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+        lastX = downX = e.clientX;
+        lastY = downY = e.clientY;
+        downTime = performance.now();
+        movedDist = 0;
+        velY = 0;
+        velX = 0;
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!isDragging || e.pointerId !== activePointerId) return;
+
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        movedDist += Math.hypot(dx, dy);
+
+        const sens = isMobileLayout ? 0.0082 : 0.0072;
+        rotY += dx * sens;
+        rotX = clamp(rotX + dy * sens * 0.65, -0.42, 0.42);
+        velY = dx * sens * 0.85;
+        velX = dy * sens * 0.5;
+        lastInteractTime = performance.now() * 0.001;
+
+        if (!hasDraggedOnce && movedDist > 12) {
+          hasDraggedOnce = true;
+          dragHintEl.classList.add('hidden');
+        }
+      });
+
+      function endPointer(e, cancelled) {
+        if (e.pointerId !== activePointerId) return;
+
+        const upTime = performance.now();
+        const duration = upTime - downTime;
+        const totalMoved = Math.max(movedDist, Math.hypot(e.clientX - downX, e.clientY - downY));
+
+        isDragging = false;
+        activePointerId = null;
+        canvas.classList.remove('dragging');
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (!cancelled && !noteOpen && splashDismissed && totalMoved < 8 && duration < 300) {
+          velY = 0;
+          velX = 0;
+          const isDoubleTap =
+            (upTime - lastTapTime < 340) &&
+            (Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 42);
+
+          spawnTapBurst(e.clientX, e.clientY, isDoubleTap);
+
+          if (isDoubleTap) {
+            lastTapTime = 0;
+          } else {
+            lastTapTime = upTime;
+            lastTapX = e.clientX;
+            lastTapY = e.clientY;
+          }
+        } else {
+          lastInteractTime = upTime * 0.001;
+        }
+      }
+
+      canvas.addEventListener('pointerup', (e) => endPointer(e, false));
+      canvas.addEventListener('pointercancel', (e) => endPointer(e, true));
+
+      // ============================================================
+      // 6. ARTIMLI 3D Z-BUFFER RASTERIZER
+      // ============================================================
+      const LIGHT = normalize3(-0.62, 0.68, 0.42);
+      const LX = LIGHT[0], LY = LIGHT[1], LZ = LIGHT[2];
+      const RIM_LIGHT = normalize3(0.55, 0.35, -0.75);
+      const RX = RIM_LIGHT[0], RY = RIM_LIGHT[1], RZ = RIM_LIGHT[2];
+
+      const CAM_DIST = 5.4;
+      const CAM_Y_OFFSET = -0.02;
+
+      const staticTx = new Float32Array(staticCount);
+      const staticTy = new Float32Array(staticCount);
+      const staticTz = new Float32Array(staticCount);
+      const staticGx = new Float32Array(staticCount);
+      const staticGy = new Float32Array(staticCount);
+
+      const tulipTx = new Float32Array(totalTulipVerts);
+      const tulipTy = new Float32Array(totalTulipVerts);
+      const tulipTz = new Float32Array(totalTulipVerts);
+      const tulipGx = new Float32Array(totalTulipVerts);
+      const tulipGy = new Float32Array(totalTulipVerts);
+
+      const V_DITHER = new Float32Array([-0.0525, -0.0375, -0.0225, -0.0075, 0.0075, 0.0225, 0.0375, 0.0525]);
+      const S_DITHER = new Float32Array([-0.018, -0.006, 0.006, 0.018]);
+      const triShadeLut = new Uint8Array(4);
+
+      let minDirtyX = 0, maxDirtyX = 0, minDirtyY = 0, maxDirtyY = 0;
+
+      function rasterizeStaticTri(
+        x0, y0, z0, tx0, ty0, tz0,
+        x1, y1, z1, tx1, ty1, tz1,
+        x2, y2, z2, tx2, ty2, tz2,
+        mat, bias
+      ) {
+        const dy12 = y1 - y2;
+        const dx21 = x2 - x1;
+        const denom = dy12 * (x0 - x2) + dx21 * (y0 - y2);
+        if (denom > -1e-4 && denom < 1e-4) return;
+
+        let triMinX = x0 < x1 ? x0 : x1;
+        if (x2 < triMinX) triMinX = x2;
+        let triMaxX = x0 > x1 ? x0 : x1;
+        if (x2 > triMaxX) triMaxX = x2;
+
+        const minX = triMinX <= 0.25 ? 0 : Math.floor(triMinX - 0.25);
+        const maxX = triMaxX >= cols - 1.25 ? cols - 1 : Math.floor(triMaxX + 0.25);
+        if (minX > maxX) return;
+
+        let triMinY = y0 < y1 ? y0 : y1;
+        if (y2 < triMinY) triMinY = y2;
+        let triMaxY = y0 > y1 ? y0 : y1;
+        if (y2 > triMaxY) triMaxY = y2;
+
+        const minY = triMinY <= 0.25 ? 0 : Math.floor(triMinY - 0.25);
+        const maxY = triMaxY >= rows - 1.25 ? rows - 1 : Math.floor(triMaxY + 0.25);
+        if (minY > maxY) return;
+
+        const e1x = tx1 - tx0, e1y = ty1 - ty0, e1z = tz1 - tz0;
+        const e2x = tx2 - tx0, e2y = ty2 - ty0, e2z = tz2 - tz0;
+        let nx = e1y * e2z - e1z * e2y;
+        let ny = e1z * e2x - e1x * e2z;
+        let nz = e1x * e2y - e1y * e2x;
+        const nLenSq = nx * nx + ny * ny + nz * nz;
+        if (nLenSq < 1e-12) return;
+        const invN = 1.0 / Math.sqrt(nLenSq);
+        nx *= invN; ny *= invN; nz *= invN;
+
+        let backShade = 1.0;
+        if (nz < 0) {
+          nx = -nx; ny = -ny; nz = -nz;
+          backShade = (mat === MAT.PAPER || mat === MAT.PAPER_EDGE) ? 0.72 : 0.86;
+        }
+
+        let diff = nx * LX + ny * LY + nz * LZ;
+        if (diff < 0) diff = 0;
+        let rim = nx * RX + ny * RY + nz * RZ;
+        if (rim < 0) rim = 0;
+        let sp = nz * 0.75 + ny * 0.45 - nx * 0.45;
+        let spec = 0;
+        if (sp > 0) {
+          const sp2 = sp * sp;
+          spec = sp2 * sp2 * sp2;
+        }
+
+        const cx = (tx0 + tx1 + tx2) * 0.3333333;
+        const cy = (ty0 + ty1 + ty2) * 0.3333333;
+        let sunProx = 0.14 * (-cx * 0.5 + cy * 0.6);
+        if (sunProx < -0.08) sunProx = -0.08;
+        else if (sunProx > 0.16) sunProx = 0.16;
+
+        const lit = (0.20 + diff * 0.68 + rim * 0.14 + spec * 0.14 + sunProx) * backShade + bias;
+
+        for (let k = 0; k < 4; k++) {
+          const lv = lit + S_DITHER[k];
+          triShadeLut[k] = lv <= 0 ? 0 : lv >= 1 ? MAX_SHADE : (lv * MAX_SHADE + 0.5) | 0;
+        }
+
+        const invDenom = 1.0 / denom;
+        const dw0dx = dy12 * invDenom;
+        const dw0dy = dx21 * invDenom;
+        const dw1dx = (y2 - y0) * invDenom;
+        const dw1dy = (x0 - x2) * invDenom;
+
+        const startPx = minX + 0.5 - x2;
+        const startPy = minY + 0.5 - y2;
+        let w0Row = dw0dx * startPx + dw0dy * startPy;
+        let w1Row = dw1dx * startPx + dw1dy * startPy;
+
+        const dz0 = z0 - z2;
+        const dz1 = z1 - z2;
+        let zRow = z2 + w0Row * dz0 + w1Row * dz1;
+        const dzdx = dw0dx * dz0 + dw1dx * dz1;
+        const dzdy = dw0dy * dz0 + dw1dy * dz1;
+
+        let wrote = false;
+        for (let gy = minY; gy <= maxY; gy++) {
+          let w0 = w0Row;
+          let w1 = w1Row;
+          let z = zRow;
+          const rowOff = gy * cols;
+          const gy3 = gy * 3;
+
+          for (let gx = minX; gx <= maxX; gx++) {
+            if (w0 >= -0.02 && w1 >= -0.02 && (w0 + w1) <= 1.02) {
+              const idx = rowOff + gx;
+              if (z > zBuf[idx]) {
+                zBuf[idx] = z;
+                matBuf[idx] = mat;
+                shadeBuf[idx] = triShadeLut[(gx + gy3) & 3];
+                wrote = true;
+              }
+            }
+            w0 += dw0dx;
+            w1 += dw1dx;
+            z += dzdx;
+          }
+          w0Row += dw0dy;
+          w1Row += dw1dy;
+          zRow += dzdy;
+        }
+
+        if (wrote) {
+          if (minX < minDirtyX) minDirtyX = minX;
+          if (maxX > maxDirtyX) maxDirtyX = maxX;
+          if (minY < minDirtyY) minDirtyY = minY;
+          if (maxY > maxDirtyY) maxDirtyY = maxY;
+        }
+      }
+
+      function rasterizeTulipTri(
+        x0, y0, z0, tx0, ty0, tz0, v0,
+        x1, y1, z1, tx1, ty1, tz1, v1,
+        x2, y2, z2, tx2, ty2, tz2, v2,
+        baseMat, bias
+      ) {
+        const dy12 = y1 - y2;
+        const dx21 = x2 - x1;
+        const denom = dy12 * (x0 - x2) + dx21 * (y0 - y2);
+        if (denom > -1e-4 && denom < 1e-4) return;
+
+        let triMinX = x0 < x1 ? x0 : x1;
+        if (x2 < triMinX) triMinX = x2;
+        let triMaxX = x0 > x1 ? x0 : x1;
+        if (x2 > triMaxX) triMaxX = x2;
+
+        const minX = triMinX <= 0.25 ? 0 : Math.floor(triMinX - 0.25);
+        const maxX = triMaxX >= cols - 1.25 ? cols - 1 : Math.floor(triMaxX + 0.25);
+        if (minX > maxX) return;
+
+        let triMinY = y0 < y1 ? y0 : y1;
+        if (y2 < triMinY) triMinY = y2;
+        let triMaxY = y0 > y1 ? y0 : y1;
+        if (y2 > triMaxY) triMaxY = y2;
+
+        const minY = triMinY <= 0.25 ? 0 : Math.floor(triMinY - 0.25);
+        const maxY = triMaxY >= rows - 1.25 ? rows - 1 : Math.floor(triMaxY + 0.25);
+        if (minY > maxY) return;
+
+        const e1x = tx1 - tx0, e1y = ty1 - ty0, e1z = tz1 - tz0;
+        const e2x = tx2 - tx0, e2y = ty2 - ty0, e2z = tz2 - tz0;
+        let nx = e1y * e2z - e1z * e2y;
+        let ny = e1z * e2x - e1x * e2z;
+        let nz = e1x * e2y - e1y * e2x;
+        const nLenSq = nx * nx + ny * ny + nz * nz;
+        if (nLenSq < 1e-12) return;
+        const invN = 1.0 / Math.sqrt(nLenSq);
+        nx *= invN; ny *= invN; nz *= invN;
+
+        let backShade = 1.0;
+        if (nz < 0) {
+          nx = -nx; ny = -ny; nz = -nz;
+          backShade = 0.84;
+        }
+
+        let diff = nx * LX + ny * LY + nz * LZ;
+        if (diff < 0) diff = 0;
+        let rim = nx * RX + ny * RY + nz * RZ;
+        if (rim < 0) rim = 0;
+        let sp = nz * 0.75 + ny * 0.45 - nx * 0.45;
+        let spec = 0;
+        if (sp > 0) {
+          const sp2 = sp * sp;
+          spec = sp2 * sp2 * sp2;
+        }
+
+        const cx = (tx0 + tx1 + tx2) * 0.3333333;
+        const cy = (ty0 + ty1 + ty2) * 0.3333333;
+        let sunProx = 0.14 * (-cx * 0.5 + cy * 0.6);
+        if (sunProx < -0.08) sunProx = -0.08;
+        else if (sunProx > 0.16) sunProx = 0.16;
+
+        const baseLit = (0.20 + diff * 0.68 + rim * 0.14 + spec * 0.14 + sunProx) * backShade + bias;
+        const lightMat = baseMat + 1;
+
+        const invDenom = 1.0 / denom;
+        const dw0dx = dy12 * invDenom;
+        const dw0dy = dx21 * invDenom;
+        const dw1dx = (y2 - y0) * invDenom;
+        const dw1dy = (x0 - x2) * invDenom;
+
+        const startPx = minX + 0.5 - x2;
+        const startPy = minY + 0.5 - y2;
+        let w0Row = dw0dx * startPx + dw0dy * startPy;
+        let w1Row = dw1dx * startPx + dw1dy * startPy;
+
+        const dz0 = z0 - z2, dz1 = z1 - z2;
+        let zRow = z2 + w0Row * dz0 + w1Row * dz1;
+        const dzdx = dw0dx * dz0 + dw1dx * dz1;
+        const dzdy = dw0dy * dz0 + dw1dy * dz1;
+
+        const dv0 = v0 - v2, dv1 = v1 - v2;
+        let vRow = v2 + w0Row * dv0 + w1Row * dv1;
+        const dvdx = dw0dx * dv0 + dw1dx * dv1;
+        const dvdy = dw0dy * dv0 + dw1dy * dv1;
+
+        let wrote = false;
+        for (let gy = minY; gy <= maxY; gy++) {
+          let w0 = w0Row, w1 = w1Row, z = zRow, vVal = vRow;
+          const rowOff = gy * cols;
+          const gy3 = gy * 3;
+
+          for (let gx = minX; gx <= maxX; gx++) {
+            if (w0 >= -0.02 && w1 >= -0.02 && (w0 + w1) <= 1.02) {
+              const idx = rowOff + gx;
+              if (z > zBuf[idx]) {
+                zBuf[idx] = z;
+
+                const tv = vVal + V_DITHER[((gx + gy) * 5) & 7];
+                matBuf[idx] = tv < 0.56 ? baseMat : lightMat;
+
+                const lv = baseLit + vVal * 0.18 + S_DITHER[(gx + gy3) & 3];
+                shadeBuf[idx] = lv <= 0 ? 0 : lv >= 1 ? MAX_SHADE : (lv * MAX_SHADE + 0.5) | 0;
+                wrote = true;
+              }
+            }
+            w0 += dw0dx;
+            w1 += dw1dx;
+            z += dzdx;
+            vVal += dvdx;
+          }
+          w0Row += dw0dy;
+          w1Row += dw1dy;
+          zRow += dzdy;
+          vRow += dvdy;
+        }
+
+        if (wrote) {
+          if (minX < minDirtyX) minDirtyX = minX;
+          if (maxX > maxDirtyX) maxDirtyX = maxX;
+          if (minY < minDirtyY) minDirtyY = minY;
+          if (maxY > maxDirtyY) maxDirtyY = maxY;
+        }
+      }
+
+      const FILLER_SHAPES_DESKTOP = [
+        null,
+        [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]],
+        [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]],
+        [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [-2, 0], [2, 0], [0, -2], [0, 2]]
+      ];
+      const FILLER_SHAPES_MOBILE = [
+        null,
+        [[0, 0], [1, 0], [0, 1]],
+        [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]],
+        [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1]]
+      ];
+
+      function splatFiller(gx, gy, z, mat, size, lit) {
+        const cx = (gx + 0.5) | 0;
+        const cy = (gy + 0.5) | 0;
+        const sIdx = lit <= 0 ? 0 : lit >= 1 ? MAX_SHADE : (lit * MAX_SHADE + 0.5) | 0;
+        const offsets = (rows < 150 ? FILLER_SHAPES_MOBILE : FILLER_SHAPES_DESKTOP)[size];
+
+        for (let i = 0; i < offsets.length; i++) {
+          const ox = offsets[i][0];
+          const oy = offsets[i][1];
+          const px = cx + ox;
+          const py = cy + oy;
+          if (px < 0 || px >= cols || py < 0 || py >= rows) continue;
+          const idx = py * cols + px;
+          const dist = (ox < 0 ? -ox : ox) + (oy < 0 ? -oy : oy);
+          const zBias = z + (dist === 0 ? 0.048 : dist === 1 ? 0.032 : 0.018);
+          if (zBias > zBuf[idx]) {
+            zBuf[idx] = zBias;
+            matBuf[idx] = mat;
+            const sh = sIdx - dist * 2;
+            shadeBuf[idx] = sh > 0 ? sh : 0;
+            if (px < minDirtyX) minDirtyX = px;
+            if (px > maxDirtyX) maxDirtyX = px;
+            if (py < minDirtyY) minDirtyY = py;
+            if (py > maxDirtyY) maxDirtyY = py;
+          }
+        }
+      }
+
+      function renderFallingPetals(dt, time, focalOverW, focalOverH, centerX, centerY) {
+        const activeCount = Math.max(10, Math.round(FALLING_COUNT * perfScale));
+        for (let i = 0; i < activeCount; i++) {
+          const p = fallingPetals[i];
+          p.y -= p.vy * dt;
+          p.x += (p.vxDrift + Math.sin(time * p.swayFreq + p.swayPhase) * 0.14) * dt;
+          p.z += Math.cos(time * p.swayFreq * 0.8 + p.swayPhase) * 0.09 * dt;
+          p.rx += p.vrx * dt;
+          p.ry += p.vry * dt;
+          p.rz += p.vrz * dt;
+
+          if (p.y < -1.85) resetFallingPetal(p, false);
+
+          const cx = Math.cos(p.rx), sx = Math.sin(p.rx);
+          const cy = Math.cos(p.ry), sy = Math.sin(p.ry);
+          const cz = Math.cos(p.rz), sz = Math.sin(p.rz);
+          const szY = p.size * 1.15;
+
+          for (let k = 0; k < 8; k++) {
+            const pt = petalLocalPts[k];
+            const lx = pt[0] * p.size;
+            const ly = pt[1] * szY;
+            const lz = pt[2] * p.size;
+
+            const x1 = lx * cz - ly * sz;
+            const y1 = lx * sz + ly * cz;
+            const y2 = y1 * cx - lz * sx;
+            const z2 = y1 * sx + lz * cx;
+
+            const wx = x1 * cy + z2 * sy + p.x;
+            const wy = y2 + p.y;
+            const wz = -x1 * sy + z2 * cy + p.z;
+
+            const k3 = k * 3;
+            pWorld[k3] = wx;
+            pWorld[k3 + 1] = wy;
+            pWorld[k3 + 2] = wz;
+
+            const invZ = 1.0 / (CAM_DIST - wz);
+            pScreenX[k] = centerX + wx * invZ * focalOverW;
+            pScreenY[k] = centerY - (wy - CAM_Y_OFFSET) * invZ * focalOverH;
+          }
+
+          for (let t = 0; t < 6; t++) {
+            const tri = petalLocalTris[t];
+            const a = tri[0], b = tri[1], c = tri[2];
+            const a3 = a * 3, b3 = b * 3, c3 = c * 3;
+            rasterizeStaticTri(
+              pScreenX[a], pScreenY[a], pWorld[a3 + 2], pWorld[a3], pWorld[a3 + 1], pWorld[a3 + 2],
+              pScreenX[b], pScreenY[b], pWorld[b3 + 2], pWorld[b3], pWorld[b3 + 1], pWorld[b3 + 2],
+              pScreenX[c], pScreenY[c], pWorld[c3 + 2], pWorld[c3], pWorld[c3 + 1], pWorld[c3 + 2],
+              p.mat, 0.14
+            );
+          }
+        }
+      }
+
+      // ============================================================
+      // 7. IŞIK HÜZMESİ (ÖNBELLEKLİ) VE TOZ ZERRECİKLERİ
+      // ============================================================
+      function drawGodRays(time, alphaScale) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.translate(-W * 0.06, -H * 0.08);
+        const t18 = time * 0.18;
+
+        for (let i = 0; i < GOD_RAY_SPECS.length; i++) {
+          const r = GOD_RAY_SPECS[i];
+          const c = godRayCache[i];
+          const pulse = 0.72 + 0.28 * Math.sin(time * r.speed + r.phase);
+          const drift = Math.sin(t18 + r.phase) * 0.035;
+
+          ctx.save();
+          ctx.rotate(r.angle + drift);
+          ctx.globalAlpha = pulse * alphaScale;
+          ctx.fillStyle = c.grad;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(c.x1, c.y1);
+          ctx.lineTo(c.x2, c.y2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      const DUST_FONT = '11px "JetBrains Mono", Consolas, "Roboto", monospace';
+
+      function drawDustMotes(dt, time) {
+        ctx.save();
+        ctx.font = DUST_FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const activeDust = Math.max(30, Math.round(DUST_COUNT * perfScale));
+        let currentWarm = -1;
+
+        for (let i = 0; i < activeDust; i++) {
+          const m = dustMotes[i];
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+
+          if (m.y > 1.04) { m.y = -0.04; m.x = Math.random(); }
+          if (m.x > 1.04) m.x = -0.04;
+          if (m.x < -0.04) m.x = 1.04;
+
+          const s = 0.5 + 0.5 * Math.sin(time * m.speed + m.phase);
+          const twinkle = 0.25 + 0.75 * s * s;
+          const inRay = clamp(1.3 - (m.x * 0.9 + m.y * 0.75), 0.2, 1.0);
+          ctx.globalAlpha = clamp(twinkle * (0.28 + inRay * 0.55), 0.08, 0.92);
+
+          if (m.isWarm !== currentWarm) {
+            currentWarm = m.isWarm;
+            ctx.fillStyle = currentWarm ? '#ffe4b8' : '#ffc6d4';
+          }
+          ctx.fillText(m.char, m.x * W, m.y * H);
+        }
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 8. HIZLI GLYPH KATMANI ÇİZİMİ (WEBGL + IMAGEDATA YEDEK)
+      // ============================================================
+      function renderGlyphLayer() {
+        let hasChars = false;
+
+        if (useWebGL) {
+          if (prevDirtyY1 >= prevDirtyY0) {
+            cellData.fill(0, prevDirtyY0 * cols * 4, (prevDirtyY1 + 1) * cols * 4);
+          }
+
+          if (maxDirtyX >= minDirtyX && maxDirtyY >= minDirtyY) {
+            for (let gy = minDirtyY; gy <= maxDirtyY; gy++) {
+              const rowOff = gy * cols;
+              for (let gx = minDirtyX; gx <= maxDirtyX; gx++) {
+                const idx = rowOff + gx;
+                if (zBuf[idx] <= -1e8) continue;
+
+                const mat = matBuf[idx];
+                const gIdx = extPatterns[mat][rowPatternShifts[mat * rows + gy] + gx];
+                const c4 = idx << 2;
+                cellData[c4] = mat;
+                cellData[c4 + 1] = shadeBuf[idx];
+                cellData[c4 + 2] = gIdx;
+                cellData[c4 + 3] = 255;
+                hasChars = true;
+              }
+            }
+          }
+
+          const upY0 = Math.max(0, Math.min(prevDirtyY0, minDirtyY));
+          const upY1 = Math.min(rows - 1, Math.max(prevDirtyY1, maxDirtyY));
+          if (upY1 >= upY0) {
+            const sub = cellData.subarray(upY0 * cols * 4, (upY1 + 1) * cols * 4);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, glCellTex);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, upY0, cols, upY1 - upY0 + 1, gl.RGBA, gl.UNSIGNED_BYTE, sub);
+          }
+
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          if (hasChars) {
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(glCanvas, 0, 0);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+          return;
+        }
+
+        // WebGL yoksa: doğrudan Uint32Array bellek kopyalama yedeği
+        const tw = tilePxW;
+        const th = tilePxH;
+        const blockW = NUM_GLYPHS * tw;
+        const blockH = SHADE_LEVELS * th;
+
+        if (prevDirtyY1 >= prevDirtyY0) {
+          const py0 = Math.max(0, prevDirtyY0 * th);
+          const py1 = Math.min(canvasH, (prevDirtyY1 + 1) * th);
+          fallbackU32.fill(0, py0 * canvasW, py1 * canvasW);
+        }
+
+        if (maxDirtyX >= minDirtyX && maxDirtyY >= minDirtyY) {
+          for (let gy = minDirtyY; gy <= maxDirtyY; gy++) {
+            const rowOff = gy * cols;
+            const dstY = gy * th;
+            const copyH = dstY + th <= canvasH ? th : canvasH - dstY;
+            if (copyH <= 0) continue;
+
+            for (let gx = minDirtyX; gx <= maxDirtyX; gx++) {
+              const idx = rowOff + gx;
+              if (zBuf[idx] <= -1e8) continue;
+
+              const dstX = gx * tw;
+              const copyW = dstX + tw <= canvasW ? tw : canvasW - dstX;
+              if (copyW <= 0) continue;
+
+              const mat = matBuf[idx];
+              const gIdx = extPatterns[mat][rowPatternShifts[mat * rows + gy] + gx];
+              const srcX = (mat % atlasCols) * blockW + gIdx * tw;
+              const srcY = Math.floor(mat / atlasCols) * blockH + shadeBuf[idx] * th;
+
+              let sRow = srcY * atlasW + srcX;
+              let dRow = dstY * canvasW + dstX;
+              for (let py = 0; py < copyH; py++) {
+                for (let px = 0; px < copyW; px++) {
+                  fallbackU32[dRow + px] = atlasU32[sRow + px];
+                }
+                sRow += atlasW;
+                dRow += canvasW;
+              }
+              hasChars = true;
+            }
+          }
+        }
+
+        const upY0 = Math.max(0, Math.min(prevDirtyY0, minDirtyY));
+        const upY1 = Math.min(rows - 1, Math.max(prevDirtyY1, maxDirtyY));
+        if (upY1 >= upY0) {
+          const upPxY0 = upY0 * th;
+          const upPxH = Math.min(canvasH, (upY1 + 1) * th) - upPxY0;
+          if (upPxH > 0) {
+            fallbackCtx.putImageData(fallbackImgData, 0, 0, 0, upPxY0, canvasW, upPxH);
+          }
+        }
+
+        if (hasChars) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(fallbackCanvas, 0, 0);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
+
+      // ============================================================
+      // 9. ANA 60 FPS ANİMASYON DÖNGÜSÜ + PERFORMANS KORUMASI
+      // ============================================================
+      let prevTime = performance.now();
+      let emaFrameMs = 16.7;
+
+      function renderFrame(now, dt) {
+        const time = now * 0.001;
+
+        // 1) Akıcı 360° Y ekseni dönüşü + sürükleme ataleti
+        if (!isDragging) {
+          const damp = Math.pow(0.08, dt);
+          velY *= damp;
+          velX *= damp;
+          rotY += velY;
+          rotX = clamp(rotX + velX, -0.42, 0.42);
+
+          const sinceDrag = time - lastInteractTime;
+          const autoBlend = clamp((sinceDrag - 0.35) * 0.8, 0, 1);
+          rotY += 0.28 * autoBlend * dt;
+          rotX += (0.06 - rotX) * 0.35 * autoBlend * dt;
+        }
+
+        // 2) Lalelerin nefes alma hareketi
+        updateTulips(time);
+
+        // 3) Yalnızca önceki karenin aktif satırlarını temizle
+        if (prevDirtyY1 >= prevDirtyY0) {
+          zBuf.fill(-1e9, prevDirtyY0 * cols, (prevDirtyY1 + 1) * cols);
+        }
+        minDirtyX = cols; maxDirtyX = -1;
+        minDirtyY = rows; maxDirtyY = -1;
+
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+        const aspect = W / H;
+        let focal, centerY;
+        if (aspect < 0.7) {
+          focal = Math.min(W * 1.94, H * 1.48);
+          centerY = rows * 0.47;
+        } else if (aspect < 1.0) {
+          focal = Math.min(W * 1.82, H * 1.56);
+          centerY = rows * 0.49;
+        } else {
+          focal = Math.min(W * 1.15, H) * 1.66;
+          centerY = rows * 0.505;
+        }
+        const centerX = cols * 0.5;
+        const focalOverW = focal / cellW;
+        const focalOverH = focal / cellH;
+
+        const t092 = time * 0.92;
+        const t085 = time * 0.85;
+        const t076 = time * 0.76;
+        const t135 = time * 1.35;
+        const t115 = time * 1.15;
+
+        // 4) Statik buket parçaları
+        for (let i = 0; i < staticCount; i++) {
+          let sx = staticVx[i];
+          let sy = staticVy[i];
+          let sz = staticVz[i];
+          const k = staticSwayK[i];
+
+          if (staticAbove[i]) {
+            sx += Math.sin(t092 + staticPhaseX[i]) * k;
+            sy += Math.cos(t085 + staticPhaseY[i]) * k * 0.18;
+            sz += Math.cos(t076 + staticPhaseZ[i]) * k * 0.75;
+          } else {
+            sx += Math.sin(t135 + staticPhaseX[i]) * k;
+            sz += Math.cos(t115 + staticPhaseZ[i]) * k * 0.7;
+          }
+
+          const x1 = sx * cosY + sz * sinY;
+          const z1 = -sx * sinY + sz * cosY;
+          const y2 = sy * cosX - z1 * sinX;
+          const z2 = sy * sinX + z1 * cosX;
+
+          staticTx[i] = x1;
+          staticTy[i] = y2;
+          staticTz[i] = z2;
+
+          const invZ = 1.0 / (CAM_DIST - z2);
+          staticGx[i] = centerX + x1 * invZ * focalOverW;
+          staticGy[i] = centerY - (y2 - CAM_Y_OFFSET) * invZ * focalOverH;
+        }
+
+        for (let i = 0; i < staticTriCount; i++) {
+          const a = staticTriA[i];
+          const b = staticTriB[i];
+          const c = staticTriC[i];
+          rasterizeStaticTri(
+            staticGx[a], staticGy[a], staticTz[a], staticTx[a], staticTy[a], staticTz[a],
+            staticGx[b], staticGy[b], staticTz[b], staticTx[b], staticTy[b], staticTz[b],
+            staticGx[c], staticGy[c], staticTz[c], staticTx[c], staticTy[c], staticTz[c],
+            staticTriMat[i], staticTriBias[i]
+          );
+        }
+
+        // 5) Dinamik lale başları
+        for (let i = 0; i < totalTulipVerts; i++) {
+          const i3 = i * 3;
+          let sx = tulipPos[i3];
+          let sy = tulipPos[i3 + 1];
+          let sz = tulipPos[i3 + 2];
+
+          const h = sy - WAIST_Y;
+          if (h > 0) {
+            const k = h * h * 0.032;
+            sx += Math.sin(t092 + sy * 0.7 + sz * 0.4) * k;
+            sy += Math.cos(t085 + sx * 0.5) * k * 0.18;
+            sz += Math.cos(t076 + sx * 0.6 + sy * 0.5) * k * 0.75;
+          }
+
+          const x1 = sx * cosY + sz * sinY;
+          const z1 = -sx * sinY + sz * cosY;
+          const y2 = sy * cosX - z1 * sinX;
+          const z2 = sy * sinX + z1 * cosX;
+
+          tulipTx[i] = x1;
+          tulipTy[i] = y2;
+          tulipTz[i] = z2;
+
+          const invZ = 1.0 / (CAM_DIST - z2);
+          tulipGx[i] = centerX + x1 * invZ * focalOverW;
+          tulipGy[i] = centerY - (y2 - CAM_Y_OFFSET) * invZ * focalOverH;
+        }
+
+        for (let t = 0; t < totalTulipTris; t++) {
+          const a = tulipTriA[t];
+          const b = tulipTriB[t];
+          const c = tulipTriC[t];
+          rasterizeTulipTri(
+            tulipGx[a], tulipGy[a], tulipTz[a], tulipTx[a], tulipTy[a], tulipTz[a], tulipVertV[a],
+            tulipGx[b], tulipGy[b], tulipTz[b], tulipTx[b], tulipTy[b], tulipTz[b], tulipVertV[b],
+            tulipGx[c], tulipGy[c], tulipTz[c], tulipTx[c], tulipTy[c], tulipTz[c], tulipVertV[c],
+            tulipTriBaseMat[t], tulipTriBias[t]
+          );
+        }
+
+        // 6) Küçük dolgu çiçekleri
+        const t14 = time * 1.4;
+        for (let i = 0; i < FILLER_COUNT; i++) {
+          let sx = fillerX[i];
+          let sy = fillerY[i];
+          let sz = fillerZ[i];
+          const h = sy - WAIST_Y;
+          if (h > 0) {
+            const k = h * h * 0.032;
+            sx += Math.sin(t092 + sy * 0.7 + sz * 0.4) * k;
+            sy += Math.cos(t085 + sx * 0.5) * k * 0.18;
+            sz += Math.cos(t076 + sx * 0.6 + sy * 0.5) * k * 0.75;
+          }
+
+          const x1 = sx * cosY + sz * sinY;
+          const z1 = -sx * sinY + sz * cosY;
+          const y2 = sy * cosX - z1 * sinX;
+          const z2 = sy * sinX + z1 * cosX;
+
+          const invZ = 1.0 / (CAM_DIST - z2);
+          const gx = centerX + x1 * invZ * focalOverW;
+          const gy = centerY - (y2 - CAM_Y_OFFSET) * invZ * focalOverH;
+          const lit = clamp(0.58 + 0.25 * Math.sin(t14 + fillerPhase[i]) + (-x1 * 0.18 + y2 * 0.15), 0.25, 0.98);
+          splatFiller(gx, gy, z2, fillerMat[i], fillerSize[i], lit);
+        }
+
+        // 7) Dökülen 3D lale yaprakları
+        renderFallingPetals(dt, time, focalOverW, focalOverH, centerX, centerY);
+
+        // 8) SAHNEYİ ÇİZ
+        ctx.drawImage(bgCanvas, 0, 0);
+        drawGodRays(time, 0.85);
+        drawDustMotes(dt, time);
+
+        renderGlyphLayer();
+        prevDirtyY0 = minDirtyY;
+        prevDirtyY1 = maxDirtyY;
+
+        drawGodRays(time, 0.32);
+        updateAndDrawBurstParticles(dt, time);
+
+        if (revealStartTime >= 0) {
+          const revealT = (time - revealStartTime) / 1.15;
+          if (revealT < 1) {
+            const darkAlpha = Math.pow(1 - clamp(revealT, 0, 1), 1.6) * 0.72;
+            ctx.fillStyle = `rgba(6, 5, 4, ${darkAlpha.toFixed(3)})`;
+            ctx.fillRect(0, 0, W, H);
+          } else {
+            revealStartTime = -1;
+          }
+        }
+      }
+
+      function frame(now) {
+        if (document.hidden || !splashDismissed) {
+          mainRafId = 0;
+          return;
+        }
+        mainRafId = requestAnimationFrame(frame);
+
+        const rawDeltaMs = now - prevTime;
+        prevTime = now;
+        const dt = Math.min(0.05, rawDeltaMs * 0.001);
+
+        if (rawDeltaMs > 0 && rawDeltaMs < 120) {
+          emaFrameMs = emaFrameMs * 0.92 + rawDeltaMs * 0.08;
+          if (emaFrameMs > 24) perfScale = Math.max(0.55, perfScale - dt * 0.35);
+          else if (emaFrameMs < 19.5) perfScale = Math.min(1.0, perfScale + dt * 0.22);
+        }
+
+        renderFrame(now, dt);
+      }
+
+      resize();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          buildGlyphAtlases();
+          if (!splashDismissed) renderFrame(performance.now(), 0.016);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
